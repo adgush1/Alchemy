@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Concoct Design Tokens — OKLCH Archival Light & Obsidian Lab Dark
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Canvas & Surfaces */
+  --cc-canvas: oklch(96.5% 0.012 85);
+  --cc-surface: oklch(98.6% 0.007 85);
+  --cc-surface-subtle: oklch(93.8% 0.014 82);
+  --cc-surface-raised: oklch(99.2% 0.005 85);
+  --cc-mat-grid: oklch(88.5% 0.014 80);
+
+  /* Borders */
+  --cc-border: oklch(85.5% 0.016 78);
+  --cc-border-strong: oklch(72% 0.02 72);
+
+  /* Ink Ramp (verified >= 4.5:1 on canvas & surface) */
+  --cc-ink: oklch(21% 0.018 55);
+  --cc-ink-secondary: oklch(40% 0.018 65);
+  --cc-muted: oklch(50% 0.016 68);
+
+  /* Brand & Interactive Accents */
+  --cc-primary: oklch(38% 0.075 182);
+  --cc-primary-hover: oklch(33% 0.08 182);
+  --cc-primary-ink: oklch(98% 0.006 85);
+  --cc-copper: oklch(56% 0.145 38);
+  --cc-copper-soft: oklch(56% 0.145 38 / 0.14);
+  --cc-copper-ink: oklch(46% 0.14 38);
+
+  /* Semantic Status */
+  --cc-success: oklch(45% 0.115 158);
+  --cc-success-bg: oklch(92% 0.04 158);
+  --cc-warn: oklch(55% 0.13 68);
+  --cc-warn-bg: oklch(93% 0.045 78);
+  --cc-danger: oklch(50% 0.16 25);
+  --cc-danger-bg: oklch(93% 0.04 25);
+
+  /* Glass Vessel Highlights */
+  --cc-glass-rim: oklch(72% 0.02 200);
+  --cc-glass-bg: oklch(99% 0.005 200 / 0.55);
+  --cc-glass-spec: oklch(100% 0 0 / 0.52);
+
+  /* Mineral & Botanical Layer Pigments */
+  --cc-pigment-ochre: oklch(72% 0.125 78);
+  --cc-pigment-ochre-ink: oklch(23% 0.04 70);
+  --cc-pigment-cobalt: oklch(52% 0.125 248);
+  --cc-pigment-cobalt-ink: oklch(98% 0.006 248);
+  --cc-pigment-verdigris: oklch(60% 0.105 174);
+  --cc-pigment-verdigris-ink: oklch(98% 0.006 174);
+  --cc-pigment-cinnabar: oklch(59% 0.155 32);
+  --cc-pigment-cinnabar-ink: oklch(98% 0.006 32);
+  --cc-pigment-plum: oklch(52% 0.105 320);
+  --cc-pigment-plum-ink: oklch(98% 0.006 320);
+  --cc-pigment-amber: oklch(67% 0.14 58);
+  --cc-pigment-amber-ink: oklch(22% 0.04 52);
+  --cc-pigment-slate: oklch(56% 0.032 230);
+  --cc-pigment-slate-ink: oklch(98% 0.004 230);
+
+  /* Shadows */
+  --cc-shadow-card: 0 8px 28px -8px oklch(24% 0.02 65 / 0.09);
+  --cc-shadow-modal: 0 24px 64px -16px oklch(20% 0.02 60 / 0.22);
+
+  /* Motion Contract */
+  --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --ui-ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ui-dur-fast: 160ms;
+  --ui-dur-base: 280ms;
+  --ui-dur-slow: 460ms;
+  --ui-shimmer-base: oklch(86% 0.012 80 / 0.45);
+  --ui-shimmer-highlight: oklch(99% 0.005 85 / 0.85);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --cc-canvas: oklch(14.5% 0.014 250);
+  --cc-surface: oklch(19.5% 0.016 250);
+  --cc-surface-subtle: oklch(12% 0.012 250);
+  --cc-surface-raised: oklch(23% 0.018 250);
+  --cc-mat-grid: oklch(25% 0.016 250);
+
+  --cc-border: oklch(29% 0.018 248);
+  --cc-border-strong: oklch(40% 0.022 246);
+
+  --cc-ink: oklch(94.5% 0.01 85);
+  --cc-ink-secondary: oklch(76% 0.014 85);
+  --cc-muted: oklch(64% 0.014 245);
+
+  --cc-primary: oklch(68% 0.12 180);
+  --cc-primary-hover: oklch(74% 0.125 180);
+  --cc-primary-ink: oklch(14% 0.02 180);
+  --cc-copper: oklch(72% 0.14 42);
+  --cc-copper-soft: oklch(72% 0.14 42 / 0.18);
+  --cc-copper-ink: oklch(76% 0.135 45);
+
+  --cc-success: oklch(72% 0.13 158);
+  --cc-success-bg: oklch(24% 0.05 158);
+  --cc-warn: oklch(76% 0.13 78);
+  --cc-warn-bg: oklch(25% 0.05 78);
+  --cc-danger: oklch(70% 0.155 28);
+  --cc-danger-bg: oklch(25% 0.055 28);
+
+  --cc-glass-rim: oklch(52% 0.025 220);
+  --cc-glass-bg: oklch(22% 0.02 240 / 0.55);
+  --cc-glass-spec: oklch(100% 0 0 / 0.18);
+
+  --cc-pigment-ochre: oklch(74% 0.13 80);
+  --cc-pigment-ochre-ink: oklch(17% 0.03 72);
+  --cc-pigment-cobalt: oklch(58% 0.14 248);
+  --cc-pigment-cobalt-ink: oklch(98% 0.005 248);
+  --cc-pigment-verdigris: oklch(64% 0.115 174);
+  --cc-pigment-verdigris-ink: oklch(14% 0.03 174);
+  --cc-pigment-cinnabar: oklch(63% 0.16 32);
+  --cc-pigment-cinnabar-ink: oklch(98% 0.005 32);
+  --cc-pigment-plum: oklch(58% 0.12 320);
+  --cc-pigment-plum-ink: oklch(98% 0.005 320);
+  --cc-pigment-amber: oklch(70% 0.145 58);
+  --cc-pigment-amber-ink: oklch(17% 0.03 52);
+  --cc-pigment-slate: oklch(58% 0.035 230);
+  --cc-pigment-slate-ink: oklch(98% 0.004 230);
+
+  --cc-shadow-card: 0 12px 32px -10px oklch(4% 0.01 250 / 0.55);
+  --cc-shadow-modal: 0 28px 72px -16px oklch(3% 0.01 250 / 0.75);
+
+  --ui-shimmer-base: oklch(24% 0.015 250 / 0.65);
+  --ui-shimmer-highlight: oklch(36% 0.018 250 / 0.75);
+}
