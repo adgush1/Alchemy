@@ -58,7 +58,7 @@ export function ProgressRail({
     return (
       <section
         aria-label="Practice category filter"
-        className="border-b border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/55"
+        className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md"
       >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6 sm:py-2.5">
           <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pr-4 sm:flex-wrap sm:overflow-visible sm:pr-0">
@@ -108,7 +108,7 @@ export function ProgressRail({
   return (
     <section
       aria-label="Edition progress"
-      className="border-b border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/55"
+      className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md"
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         {/* Left: Specimen counter */}
@@ -127,7 +127,7 @@ export function ProgressRail({
             const isPlayable = Boolean(result) || idx <= furthestPlayable;
 
             let nodeClass =
-              'border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] text-[var(--cc-muted)] opacity-60 cursor-not-allowed';
+              'border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/75 text-[var(--cc-ink-secondary)] opacity-65 cursor-not-allowed';
 
             if (result) {
               nodeClass = getNodeToneStyle(result.score, isCurrent);
@@ -168,7 +168,7 @@ export function ProgressRail({
                 {result && result.score >= 90 && (
                   <Check
                     className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-[var(--cc-success)] p-0.5 text-[var(--cc-primary-ink)]"
-                    strokeWidth={2.5}
+                    strokeWidth={1.75}
                     aria-hidden="true"
                   />
                 )}
@@ -184,7 +184,7 @@ export function ProgressRail({
             <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
               {totalScore}
             </span>
-            <span className="font-mono-num text-xs text-[var(--cc-muted)]">
+            <span className="font-mono-num text-xs text-[var(--cc-ink-secondary)]">
               / {ROUNDS_PER_EDITION * 100}
             </span>
           </div>

@@ -10,13 +10,13 @@ const STEPS = [
   {
     title: 'Calibrate the Vessel',
     description:
-      'Drag the copper caliper dividers on the glass flask—or tap − and + nudges—to divide each specimen into its true percentages.',
+      'Drag any liquid layer or copper caliper directly on the glass vessel to divide each specimen into its true percentages.',
     Icon: SlidersVertical,
   },
   {
     title: 'Lock Known Layers',
     description:
-      'When you are confident in one ingredient, lock its layer. Further adjustments automatically rebalance only the unlocked ingredients to keep 100%.',
+      'When you are confident in an ingredient, tap the pin icon on its layer to lock it. Further drags rebalance only the unlocked layers to keep 100%.',
     Icon: Lock,
   },
   {

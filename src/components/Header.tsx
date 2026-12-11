@@ -66,7 +66,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-canvas)]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
         {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
         <div className="flex min-w-0 items-center gap-2.5">

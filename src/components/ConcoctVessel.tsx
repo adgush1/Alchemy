@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Lock } from 'lucide-react';
+import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
 import type { Ingredient, LayerPattern } from '../types/game';
 import { redistributeLayers } from '../lib/scoring';
 import { playTickSound } from '../lib/audio';
@@ -11,6 +11,7 @@ export interface ConcoctVesselProps {
   revealed: boolean;
   locked: boolean[];
   onChangeGuess: (next: number[]) => void;
+  onToggleLock: (index: number) => void;
   onFirstInteract?: () => void;
   muted: boolean;
   hoveredIndex: number | null;
@@ -18,31 +19,73 @@ export interface ConcoctVesselProps {
   onActiveDividerChange?: (divider: number | null) => void;
 }
 
-const VIEWBOX_W = 440;
-const VIEWBOX_H = 384;
-const SINGLE_VESSEL_W = 156;
-const TWIN_VESSEL_W = 128;
-const LIQUID_TOP = 34;
-const LIQUID_BOTTOM = 334;
-const LIQUID_HEIGHT = LIQUID_BOTTOM - LIQUID_TOP; // 300 units -> 3 units per 1%
+interface StageGeometry {
+  viewBoxW: number;
+  viewBoxH: number;
+  singleVesselW: number;
+  twinVesselW: number;
+  liquidTop: number;
+  liquidBottom: number;
+  liquidHeight: number;
+  singleVesselX: number;
+  leftVesselX: number;
+  rightVesselX: number;
+  caliperBaseOffset: number;
+  caliperStep: number;
+}
 
-const SINGLE_VESSEL_X = (VIEWBOX_W - SINGLE_VESSEL_W) / 2; // 142..298
-const LEFT_VESSEL_X = 52; // 52..180
-const RIGHT_VESSEL_X = 252; // 252..380
+const DESKTOP_GEO: StageGeometry = {
+  viewBoxW: 680,
+  viewBoxH: 376,
+  singleVesselW: 192,
+  twinVesselW: 148,
+  liquidTop: 30,
+  liquidBottom: 330,
+  liquidHeight: 300,
+  singleVesselX: 244, // 244..436 dead-center
+  leftVesselX: 166, // 166..314
+  rightVesselX: 366, // 366..514
+  caliperBaseOffset: 28, // 464, 494, 524 (inside 436..540)
+  caliperStep: 30,
+};
+
+const MOBILE_GEO: StageGeometry = {
+  viewBoxW: 360,
+  viewBoxH: 340,
+  singleVesselW: 168,
+  twinVesselW: 124,
+  liquidTop: 24,
+  liquidBottom: 304,
+  liquidHeight: 280,
+  singleVesselX: 92, // 92..260
+  leftVesselX: 44, // 44..168
+  rightVesselX: 192, // 192..316
+  caliperBaseOffset: 22, // 282, 308, 334 (inside 260..360)
+  caliperStep: 26,
+};
 
 const MAJOR_TICKS = [0, 25, 50, 75, 100] as const;
 const MINOR_TICKS = [10, 20, 30, 40, 60, 70, 80, 90] as const;
 
-const MICRO_BUBBLES = [
-  { id: 'b1', offsetX: 34, startY: LIQUID_BOTTOM - 26, r: 1.7, dur: '5.6s', delay: '0s' },
-  { id: 'b2', offsetX: 112, startY: LIQUID_BOTTOM - 48, r: 1.4, dur: '6.8s', delay: '-2.3s' },
-  { id: 'b3', offsetX: 74, startY: LIQUID_BOTTOM - 16, r: 2.0, dur: '7.4s', delay: '-4.2s' },
+const MICRO_BUBBLE_SPECS = [
+  { id: 'b1', xFrac: 0.22, yOffset: 26, r: 1.75, dur: '5.6s', delay: '0s' },
+  { id: 'b2', xFrac: 0.74, yOffset: 48, r: 1.45, dur: '6.8s', delay: '-2.3s' },
+  { id: 'b3', xFrac: 0.48, yOffset: 16, r: 2.0, dur: '7.4s', delay: '-4.2s' },
 ] as const;
 
 interface WaveState {
   divider: number | null;
   c1: number;
   c2: number;
+}
+
+interface LayerGeometry {
+  ing: Ingredient;
+  pct: number;
+  yTop: number;
+  yBot: number;
+  midY: number;
+  path: string;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -65,6 +108,50 @@ function getCumulativeValues(values: number[]): number[] {
     out.push(sum);
   }
   return out;
+}
+
+/**
+ * Distributes callout vertical centers so neighboring labels never overlap
+ * even when multiple liquid layers are squeezed to 0%–5%.
+ */
+function computeSpacedCenters(
+  idealYs: number[],
+  minGap = 68,
+  minY = 34,
+  maxY = 310,
+): number[] {
+  const n = idealYs.length;
+  if (n === 0) return [];
+  if (n === 1) return [clamp(idealYs[0], minY, maxY)];
+
+  const effectiveGap = Math.min(minGap, (maxY - minY) / (n - 1));
+  const ys = idealYs.map((y) => clamp(y, minY, maxY));
+
+  for (let i = 1; i < n; i += 1) {
+    if (ys[i] < ys[i - 1] + effectiveGap) {
+      ys[i] = ys[i - 1] + effectiveGap;
+    }
+  }
+
+  if (ys[n - 1] > maxY) {
+    ys[n - 1] = maxY;
+  }
+  for (let i = n - 2; i >= 0; i -= 1) {
+    if (ys[i] > ys[i + 1] - effectiveGap) {
+      ys[i] = ys[i + 1] - effectiveGap;
+    }
+  }
+
+  if (ys[0] < minY) {
+    ys[0] = minY;
+    for (let i = 1; i < n; i += 1) {
+      if (ys[i] < ys[i - 1] + effectiveGap) {
+        ys[i] = ys[i - 1] + effectiveGap;
+      }
+    }
+  }
+
+  return ys;
 }
 
 function buildLayerPath(
@@ -110,10 +197,24 @@ function buildDividerLinePath(
   return `M ${x0} ${y} C ${dx1} ${y + c1}, ${dx2} ${y + c2}, ${x1} ${y}`;
 }
 
+function buildElbowLeaderPath(
+  xStart: number,
+  yStart: number,
+  xElbow1: number,
+  xElbow2: number,
+  xEnd: number,
+  yEnd: number,
+): string {
+  if (Math.abs(yStart - yEnd) < 1.5) {
+    return `M ${xStart} ${yStart} L ${xEnd} ${yEnd}`;
+  }
+  return `M ${xStart} ${yStart} L ${xElbow1} ${yStart} L ${xElbow2} ${yEnd} L ${xEnd} ${yEnd}`;
+}
+
 function wrapVesselLabel(
   name: string,
   allowTwoLines: boolean,
-  maxLine = 16,
+  maxLine = 18,
 ): string[] {
   if (name.length <= maxLine) return [name];
   if (!allowTwoLines) {
@@ -156,6 +257,228 @@ function getPatternUrl(pattern: LayerPattern, uid: string): string | null {
   return `url(#${uid}-pat-${pattern})`;
 }
 
+function getDeltaStyle(diff: number): {
+  label: string;
+  fg: string;
+  bg: string;
+  isExact: boolean;
+} {
+  if (diff === 0) {
+    return {
+      label: 'Spot on',
+      fg: 'var(--cc-success)',
+      bg: 'var(--cc-success-bg)',
+      isExact: true,
+    };
+  }
+
+  const abs = Math.abs(diff);
+  const label = diff > 0 ? `+${abs}%` : `−${abs}%`;
+
+  if (abs <= 5) {
+    return {
+      label,
+      fg: 'var(--cc-success)',
+      bg: 'var(--cc-success-bg)',
+      isExact: false,
+    };
+  }
+  if (abs <= 12) {
+    return {
+      label,
+      fg: 'var(--cc-warn)',
+      bg: 'var(--cc-warn-bg)',
+      isExact: false,
+    };
+  }
+  return {
+    label,
+    fg: 'var(--cc-danger)',
+    bg: 'var(--cc-danger-bg)',
+    isExact: false,
+  };
+}
+
+const SwatchPatternDefs: React.FC<{ uid: string }> = ({ uid }) => (
+  <svg width="0" height="0" className="absolute" aria-hidden="true">
+    <defs>
+      <pattern
+        id={`${uid}-sw-dots`}
+        width="7"
+        height="7"
+        patternUnits="userSpaceOnUse"
+      >
+        <circle
+          cx="3"
+          cy="3"
+          r="1.2"
+          fill="currentColor"
+          fillOpacity="0.28"
+          style={{ color: 'var(--cc-ink)' }}
+        />
+      </pattern>
+      <pattern
+        id={`${uid}-sw-stripes`}
+        width="6"
+        height="6"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(42)"
+      >
+        <line
+          x1="0"
+          y1="0"
+          x2="0"
+          y2="6"
+          stroke="white"
+          strokeWidth="1.4"
+          strokeOpacity="0.3"
+        />
+      </pattern>
+      <pattern
+        id={`${uid}-sw-stipple`}
+        width="6"
+        height="6"
+        patternUnits="userSpaceOnUse"
+      >
+        <circle cx="1.5" cy="1.5" r="0.85" fill="white" fillOpacity="0.35" />
+        <circle cx="4.5" cy="4.5" r="0.85" fill="white" fillOpacity="0.28" />
+      </pattern>
+      <pattern
+        id={`${uid}-sw-crosshatch`}
+        width="7"
+        height="7"
+        patternUnits="userSpaceOnUse"
+      >
+        <path
+          d="M 0 7 L 7 0 M 0 0 L 7 7"
+          stroke="white"
+          strokeWidth="1"
+          strokeOpacity="0.25"
+        />
+      </pattern>
+    </defs>
+  </svg>
+);
+
+const PigmentDot: React.FC<{
+  color: Ingredient['color'];
+  pattern: LayerPattern;
+  uid: string;
+  size?: number;
+}> = ({ color, pattern, uid, size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 18 18"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    <rect
+      x="0.5"
+      y="0.5"
+      width="17"
+      height="17"
+      rx="5.5"
+      fill={`var(--cc-pigment-${color})`}
+    />
+    {pattern !== 'solid' && (
+      <rect
+        x="0.5"
+        y="0.5"
+        width="17"
+        height="17"
+        rx="5.5"
+        fill={`url(#${uid}-sw-${pattern})`}
+      />
+    )}
+    <rect
+      x="0.5"
+      y="0.5"
+      width="17"
+      height="17"
+      rx="5.5"
+      fill="none"
+      stroke="var(--cc-ink)"
+      strokeOpacity="0.16"
+    />
+  </svg>
+);
+
+const VesselBenchShadow: React.FC<{
+  x: number;
+  w: number;
+  bottomY: number;
+}> = ({ x, w, bottomY }) => (
+  <g aria-hidden="true">
+    <ellipse
+      cx={x + w / 2}
+      cy={bottomY + 10}
+      rx={w * 0.56}
+      ry="6.5"
+      fill="var(--cc-ink)"
+      fillOpacity="0.09"
+    />
+    <ellipse
+      cx={x + w / 2}
+      cy={bottomY + 8.5}
+      rx={w * 0.36}
+      ry="3"
+      fill="var(--cc-ink)"
+      fillOpacity="0.08"
+    />
+  </g>
+);
+
+const VesselGlassOutline: React.FC<{
+  x: number;
+  w: number;
+  topY: number;
+  bottomY: number;
+}> = ({ x, w, topY, bottomY }) => (
+  <g pointerEvents="none">
+    <path
+      d={`
+        M ${x - 6} ${topY - 8}
+        Q ${x} ${topY - 8}, ${x} ${topY}
+        L ${x} ${bottomY - 14}
+        Q ${x} ${bottomY}, ${x + 14} ${bottomY}
+        L ${x + w - 14} ${bottomY}
+        Q ${x + w} ${bottomY}, ${x + w} ${bottomY - 14}
+        L ${x + w} ${topY}
+        Q ${x + w} ${topY - 8}, ${x + w + 6} ${topY - 8}
+      `}
+      fill="none"
+      stroke="var(--cc-glass-rim)"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+    />
+    <line
+      x1={x - 5}
+      y1={topY - 8}
+      x2={x + w + 5}
+      y2={topY - 8}
+      stroke="var(--cc-glass-rim)"
+      strokeWidth="1.5"
+      strokeOpacity="0.65"
+    />
+    <line
+      x1={x - 3}
+      y1={topY - 5.5}
+      x2={x + w + 3}
+      y2={topY - 5.5}
+      stroke="var(--cc-glass-spec)"
+      strokeWidth="1.15"
+    />
+    <path
+      d={`M ${x + 12} ${bottomY + 2} L ${x + w - 12} ${bottomY + 2}`}
+      stroke="var(--cc-glass-rim)"
+      strokeWidth="4"
+      strokeLinecap="round"
+      strokeOpacity="0.5"
+    />
+  </g>
+);
+
 export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   ingredients,
   guess,
@@ -163,6 +486,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   revealed,
   locked,
   onChangeGuess,
+  onToggleLock,
   onFirstInteract,
   muted,
   hoveredIndex,
@@ -172,6 +496,23 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const rawId = useId();
   const uid = useMemo(() => rawId.replace(/:/g, ''), [rawId]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(min-width: 640px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const geo = isDesktop ? DESKTOP_GEO : MOBILE_GEO;
 
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(
     () => {
@@ -190,7 +531,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Active dragging and hovering divider indices
   const [draggingDivider, setDraggingDivider] = useState<number | null>(null);
   const [hoveredDivider, setHoveredDivider] = useState<number | null>(null);
 
@@ -236,7 +576,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     latestGuess: number[];
   } | null>(null);
 
-  // Clean up meniscus rAF on unmount
   useEffect(() => {
     const physics = wavePhysicsRef.current;
     return () => {
@@ -263,7 +602,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         physics.amplitude *= Math.exp(-3.4 * dt);
         physics.velocity *= Math.exp(-5.5 * dt);
       } else {
-        // Settles smoothly back to flat within ~400ms on release
         physics.amplitude *= Math.exp(-9.5 * dt);
         physics.velocity *= Math.exp(-10.5 * dt);
       }
@@ -323,7 +661,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     const tick = (now: number) => {
       const elapsed = now - start;
       const t = clamp(elapsed / duration, 0, 1);
-      // Cubic ease-out
       const eased = 1 - Math.pow(1 - t, 3);
       setRevealProgress(eased);
       if (t < 1) {
@@ -337,7 +674,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     };
   }, [revealed, prefersReducedMotion]);
 
-  // Reset drag state if round becomes revealed
   useEffect(() => {
     if (revealed) {
       setDraggingDivider(null);
@@ -347,10 +683,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     }
   }, [revealed]);
 
+  const unlockedCount = useMemo(
+    () =>
+      ingredients.reduce((count, _, i) => count + (locked[i] ? 0 : 1), 0),
+    [ingredients, locked],
+  );
+
   const yourVesselX =
-    SINGLE_VESSEL_X + (LEFT_VESSEL_X - SINGLE_VESSEL_X) * revealProgress;
+    geo.singleVesselX + (geo.leftVesselX - geo.singleVesselX) * revealProgress;
   const yourVesselW =
-    SINGLE_VESSEL_W + (TWIN_VESSEL_W - SINGLE_VESSEL_W) * revealProgress;
+    geo.singleVesselW + (geo.twinVesselW - geo.singleVesselW) * revealProgress;
 
   const cumulativeGuess = useMemo(() => getCumulativeValues(guess), [guess]);
   const cumulativeActual = useMemo(
@@ -384,8 +726,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     if (!svg) return 0;
     const rect = svg.getBoundingClientRect();
     if (rect.height <= 0) return 0;
-    const scale = Math.min(rect.width / VIEWBOX_W, rect.height / VIEWBOX_H);
-    const liquidPxHeight = LIQUID_HEIGHT * scale;
+    const scale = Math.min(
+      rect.width / geo.viewBoxW,
+      rect.height / geo.viewBoxH,
+    );
+    const liquidPxHeight = geo.liquidHeight * scale;
     if (liquidPxHeight <= 0) return 0;
     return (deltaClientY / liquidPxHeight) * 100;
   };
@@ -521,12 +866,12 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     }
   };
 
-  // Compute liquid geometry for Your Formula vessel
-  const yourLayers = useMemo(() => {
-    let cursorY = LIQUID_TOP;
+  // Liquid geometry for Your Formula vessel
+  const yourLayers: LayerGeometry[] = useMemo(() => {
+    let cursorY = geo.liquidTop;
     return ingredients.map((ing, i) => {
       const pct = guess[i] ?? 0;
-      const h = (pct / 100) * LIQUID_HEIGHT;
+      const h = (pct / 100) * geo.liquidHeight;
       const yTop = cursorY;
       const yBot = cursorY + h;
       cursorY = yBot;
@@ -552,13 +897,21 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         ),
       };
     });
-  }, [ingredients, guess, wave, yourVesselX, yourVesselW]);
+  }, [
+    ingredients,
+    guess,
+    wave,
+    yourVesselX,
+    yourVesselW,
+    geo.liquidTop,
+    geo.liquidHeight,
+  ]);
 
-  // Compute liquid geometry for True Composition vessel (animates from bottom up)
-  const trueLayers = useMemo(() => {
+  // Liquid geometry for True Composition vessel (animates bottom-up on reveal)
+  const trueLayers: LayerGeometry[] = useMemo(() => {
     if (!revealed || !actual) return [];
-    const totalFillHeight = LIQUID_HEIGHT * revealProgress;
-    let cursorY = LIQUID_BOTTOM - totalFillHeight;
+    const totalFillHeight = geo.liquidHeight * revealProgress;
+    let cursorY = geo.liquidBottom - totalFillHeight;
 
     return ingredients.map((ing, i) => {
       const pct = actual[i] ?? 0;
@@ -574,8 +927,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         yBot,
         midY: (yTop + yBot) / 2,
         path: buildLayerPath(
-          RIGHT_VESSEL_X,
-          TWIN_VESSEL_W,
+          geo.rightVesselX,
+          geo.twinVesselW,
           yTop,
           yBot,
           0,
@@ -585,113 +938,70 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         ),
       };
     });
-  }, [revealed, actual, revealProgress, ingredients]);
+  }, [
+    revealed,
+    actual,
+    revealProgress,
+    ingredients,
+    geo.liquidHeight,
+    geo.liquidBottom,
+    geo.rightVesselX,
+    geo.twinVesselW,
+  ]);
+
+  // Final (non-animated) True Composition vertical centers for steady callout placement
+  const finalTrueMidYs = useMemo(() => {
+    if (!actual) return [];
+    let cursorY = geo.liquidTop;
+    return ingredients.map((_, i) => {
+      const pct = actual[i] ?? 0;
+      const h = (pct / 100) * geo.liquidHeight;
+      const mid = cursorY + h / 2;
+      cursorY += h;
+      return mid;
+    });
+  }, [actual, ingredients, geo.liquidTop, geo.liquidHeight]);
+
+  // Auto-spaced callout vertical centers for Desktop architectural stage
+  const leftCalloutYs = useMemo(
+    () =>
+      computeSpacedCenters(
+        yourLayers.map((l) => l.midY),
+        68,
+        34,
+        310,
+      ),
+    [yourLayers],
+  );
+
+  const rightCalloutYs = useMemo(
+    () =>
+      revealed && actual
+        ? computeSpacedCenters(finalTrueMidYs, 68, 34, 310)
+        : [],
+    [revealed, actual, finalTrueMidYs],
+  );
+
+  const revealCalloutOpacity =
+    !revealed || prefersReducedMotion
+      ? revealed
+        ? 1
+        : 0
+      : clamp((revealProgress - 0.2) / 0.65, 0, 1);
 
   return (
-    <div
-      className="relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[12px] border px-2 py-3 sm:px-4 sm:py-4"
-      style={{
-        backgroundColor: 'var(--cc-surface-subtle)',
-        borderColor: 'var(--cc-border)',
-      }}
-    >
-      {/* Subtle archival SVG millimeter grid mat */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
-      >
-        <defs>
-          <pattern
-            id={`${uid}-mat-grid`}
-            width="24"
-            height="24"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 24 0 L 0 0 0 24"
-              fill="none"
-              stroke="var(--cc-mat-grid)"
-              strokeWidth="0.75"
-            />
-            <path
-              d="M 12 0 L 12 24 M 0 12 L 24 12"
-              fill="none"
-              stroke="var(--cc-mat-grid)"
-              strokeWidth="0.4"
-              strokeOpacity="0.65"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#${uid}-mat-grid)`} />
-      </svg>
+    <div className="relative mx-auto w-full max-w-[760px]">
+      <SwatchPatternDefs uid={uid} />
 
-      {/* Framing corner drafting ticks */}
-      <svg
-        aria-hidden="true"
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        className="pointer-events-none absolute top-2.5 left-2.5"
+      {/* Centered floating SVG + overlay stage (no outer card or drafting mat box) */}
+      <div
+        className={`relative mx-auto w-full select-none ${
+          isDesktop ? 'aspect-[680/376]' : 'aspect-[360/340] max-w-[380px]'
+        }`}
       >
-        <path
-          d="M 1 11 L 1 1 L 11 1"
-          fill="none"
-          stroke="var(--cc-border-strong)"
-          strokeWidth="1.15"
-          strokeOpacity="0.75"
-        />
-      </svg>
-      <svg
-        aria-hidden="true"
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        className="pointer-events-none absolute top-2.5 right-2.5"
-      >
-        <path
-          d="M 1 1 L 11 1 L 11 11"
-          fill="none"
-          stroke="var(--cc-border-strong)"
-          strokeWidth="1.15"
-          strokeOpacity="0.75"
-        />
-      </svg>
-      <svg
-        aria-hidden="true"
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        className="pointer-events-none absolute bottom-2.5 left-2.5"
-      >
-        <path
-          d="M 1 1 L 1 11 L 11 11"
-          fill="none"
-          stroke="var(--cc-border-strong)"
-          strokeWidth="1.15"
-          strokeOpacity="0.75"
-        />
-      </svg>
-      <svg
-        aria-hidden="true"
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        className="pointer-events-none absolute bottom-2.5 right-2.5"
-      >
-        <path
-          d="M 11 1 L 11 11 L 1 11"
-          fill="none"
-          stroke="var(--cc-border-strong)"
-          strokeWidth="1.15"
-          strokeOpacity="0.75"
-        />
-      </svg>
-
-      {/* Proportional vessel stage */}
-      <div className="relative mx-auto aspect-[440/384] w-full max-w-[460px] select-none">
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
+          viewBox={`0 0 ${geo.viewBoxW} ${geo.viewBoxH}`}
           className="block h-full w-full overflow-visible"
           role="img"
           aria-label={
@@ -714,7 +1024,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   opacity: 0.28;
                 }
                 100% {
-                  transform: translateY(-210px);
+                  transform: translateY(-200px);
                   opacity: 0;
                 }
               }
@@ -731,18 +1041,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               }
             `}</style>
 
-            {/* Glass interior clip paths */}
             <clipPath id={`${uid}-clip-your`}>
               <rect
                 x={yourVesselX}
-                y={LIQUID_TOP}
+                y={geo.liquidTop}
                 width={yourVesselW}
-                height={LIQUID_HEIGHT}
+                height={geo.liquidHeight}
                 rx="14"
               />
               <rect
                 x={yourVesselX}
-                y={LIQUID_TOP}
+                y={geo.liquidTop}
                 width={yourVesselW}
                 height="24"
               />
@@ -750,21 +1059,20 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
             <clipPath id={`${uid}-clip-true`}>
               <rect
-                x={RIGHT_VESSEL_X}
-                y={LIQUID_TOP}
-                width={TWIN_VESSEL_W}
-                height={LIQUID_HEIGHT}
+                x={geo.rightVesselX}
+                y={geo.liquidTop}
+                width={geo.twinVesselW}
+                height={geo.liquidHeight}
                 rx="14"
               />
               <rect
-                x={RIGHT_VESSEL_X}
-                y={LIQUID_TOP}
-                width={TWIN_VESSEL_W}
+                x={geo.rightVesselX}
+                y={geo.liquidTop}
+                width={geo.twinVesselW}
                 height="24"
               />
             </clipPath>
 
-            {/* Borosilicate specular sheen */}
             <linearGradient
               id={`${uid}-glass-spec`}
               x1="0%"
@@ -782,7 +1090,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               <stop offset="100%" stopColor="white" stopOpacity="0" />
             </linearGradient>
 
-            {/* Color-blind-safe texture overlays */}
             <pattern
               id={`${uid}-pat-dots`}
               width="10"
@@ -854,32 +1161,152 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             </pattern>
           </defs>
 
+          {/* DESKTOP ARCHITECTURAL LEADER LINES (Left & Right) */}
+          {isDesktop && (
+            <g aria-hidden="true" pointerEvents="none">
+              {/* Left callout leader lines (unrevealed: 208 -> 242; revealed: 152 -> yourVesselX - 2) */}
+              {yourLayers.map((layer, i) => {
+                const calloutY = leftCalloutYs[i] ?? layer.midY;
+                const isTouchedByDivider =
+                  !revealed &&
+                  activeDivider !== null &&
+                  (activeDivider === i || activeDivider + 1 === i);
+                const isActive = hoveredIndex === i || isTouchedByDivider;
+
+                const xStart = revealed ? 152 : 208;
+                const xEnd = revealed ? yourVesselX - 2 : 242;
+                const xElbow1 = revealed ? 156 : 216;
+                const xElbow2 = revealed ? Math.max(157, xEnd - 4) : 236;
+                const dPath = buildElbowLeaderPath(
+                  xStart,
+                  calloutY,
+                  xElbow1,
+                  xElbow2,
+                  xEnd,
+                  layer.midY,
+                );
+
+                return (
+                  <g key={`left-leader-${layer.ing.id}`}>
+                    <path
+                      d={dPath}
+                      fill="none"
+                      stroke={
+                        isActive
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-border-strong)'
+                      }
+                      strokeWidth={isActive ? 1.75 : 1.15}
+                      strokeOpacity={isActive ? 1 : 0.85}
+                    />
+                    <circle
+                      cx={xStart}
+                      cy={calloutY}
+                      r={isActive ? 3 : 2.3}
+                      fill={
+                        isActive
+                          ? 'var(--cc-copper)'
+                          : `var(--cc-pigment-${layer.ing.color})`
+                      }
+                      stroke="var(--cc-canvas)"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx={xEnd}
+                      cy={layer.midY}
+                      r={isActive ? 2.8 : 2.1}
+                      fill={
+                        isActive
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-border-strong)'
+                      }
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Right result callout leader lines (revealed only: 516 -> 528) */}
+              {revealed &&
+                actual &&
+                ingredients.map((ing, i) => {
+                  const layerMidY = finalTrueMidYs[i] ?? geo.liquidTop;
+                  const calloutY = rightCalloutYs[i] ?? layerMidY;
+                  const isActive = hoveredIndex === i;
+                  const dPath = buildElbowLeaderPath(
+                    516,
+                    layerMidY,
+                    520,
+                    524,
+                    528,
+                    calloutY,
+                  );
+
+                  return (
+                    <g
+                      key={`right-leader-${ing.id}`}
+                      style={{
+                        opacity: revealCalloutOpacity,
+                      }}
+                    >
+                      <path
+                        d={dPath}
+                        fill="none"
+                        stroke={
+                          isActive
+                            ? 'var(--cc-copper)'
+                            : 'var(--cc-border-strong)'
+                        }
+                        strokeWidth={isActive ? 1.75 : 1.15}
+                        strokeOpacity={isActive ? 1 : 0.85}
+                      />
+                      <circle
+                        cx={516}
+                        cy={layerMidY}
+                        r={isActive ? 2.8 : 2.1}
+                        fill={
+                          isActive
+                            ? 'var(--cc-copper)'
+                            : 'var(--cc-border-strong)'
+                        }
+                      />
+                      <circle
+                        cx={528}
+                        cy={calloutY}
+                        r={isActive ? 3 : 2.3}
+                        fill={
+                          isActive
+                            ? 'var(--cc-copper)'
+                            : `var(--cc-pigment-${ing.color})`
+                        }
+                        stroke="var(--cc-canvas)"
+                        strokeWidth="1"
+                      />
+                    </g>
+                  );
+                })}
+            </g>
+          )}
+
           {/* LEFT / YOUR FORMULA VESSEL GROUP */}
           <g>
-            {/* Engraved elliptical bench shadow underneath vessel base */}
-            <g aria-hidden="true">
-              <ellipse
-                cx={yourVesselX + yourVesselW / 2}
-                cy={LIQUID_BOTTOM + 8}
-                rx={yourVesselW * 0.45}
-                ry="4.5"
-                fill="var(--cc-ink)"
-                fillOpacity="0.08"
-              />
-              <ellipse
-                cx={yourVesselX + yourVesselW / 2}
-                cy={LIQUID_BOTTOM + 7.5}
-                rx={yourVesselW * 0.3}
-                ry="2.2"
-                fill="var(--cc-ink)"
-                fillOpacity="0.06"
-              />
-            </g>
+            <VesselBenchShadow
+              x={yourVesselX}
+              w={yourVesselW}
+              bottomY={geo.liquidBottom}
+            />
 
-            {/* Graduation Scale Ticks along left rim */}
-            <g aria-hidden="true">
+            {/* Graduation Scale Ticks along left rim (fades cleanly on desktop reveal) */}
+            <g
+              aria-hidden="true"
+              style={{
+                opacity: isDesktop && revealed ? 0 : 1,
+                transition: prefersReducedMotion
+                  ? 'none'
+                  : 'opacity var(--ui-dur-fast) var(--ui-ease-out)',
+              }}
+            >
               {MINOR_TICKS.map((tick) => {
-                const y = LIQUID_TOP + (tick / 100) * LIQUID_HEIGHT;
+                const y = geo.liquidTop + (tick / 100) * geo.liquidHeight;
                 return (
                   <line
                     key={`minor-${tick}`}
@@ -894,11 +1321,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               })}
 
               {MAJOR_TICKS.map((tick) => {
-                const y = LIQUID_TOP + (tick / 100) * LIQUID_HEIGHT;
+                const y = geo.liquidTop + (tick / 100) * geo.liquidHeight;
                 return (
                   <g key={`major-${tick}`}>
                     <line
-                      x1={yourVesselX - 13}
+                      x1={yourVesselX - 12}
                       y1={y}
                       x2={yourVesselX - 3}
                       y2={y}
@@ -906,13 +1333,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       strokeWidth="1.25"
                     />
                     <text
-                      x={yourVesselX - 17}
-                      y={y + 3.5}
+                      x={yourVesselX - 15}
+                      y={y + 3.2}
                       textAnchor="end"
                       className="font-mono-num"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontWeight="500"
                       fill="var(--cc-muted)"
+                      stroke="var(--cc-canvas)"
+                      strokeWidth="3"
+                      paintOrder="stroke"
                     >
                       {tick}%
                     </text>
@@ -924,9 +1354,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             {/* Glass chamber backdrop */}
             <rect
               x={yourVesselX}
-              y={LIQUID_TOP}
+              y={geo.liquidTop}
               width={yourVesselW}
-              height={LIQUID_HEIGHT}
+              height={geo.liquidHeight}
               rx="14"
               fill="var(--cc-glass-bg)"
             />
@@ -977,14 +1407,14 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 );
               })}
 
-              {/* Subtle rising micro-bubbles (omitted in reveal & reduced motion) */}
+              {/* Rising micro-bubbles (omitted in reveal & reduced motion) */}
               {!revealed && !prefersReducedMotion && (
                 <g aria-hidden="true" pointerEvents="none">
-                  {MICRO_BUBBLES.map((b) => (
+                  {MICRO_BUBBLE_SPECS.map((b) => (
                     <circle
                       key={b.id}
-                      cx={yourVesselX + b.offsetX}
-                      cy={b.startY}
+                      cx={yourVesselX + yourVesselW * b.xFrac}
+                      cy={geo.liquidBottom - b.yOffset}
                       r={b.r}
                       fill="white"
                       fillOpacity="0.34"
@@ -1004,7 +1434,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               {/* Meniscus interface hairlines + hover grip capsule */}
               {ingredients.slice(0, -1).map((_, d) => {
                 const cum = cumulativeGuess[d] ?? 0;
-                const y = LIQUID_TOP + (cum / 100) * LIQUID_HEIGHT;
+                const y = geo.liquidTop + (cum / 100) * geo.liquidHeight;
                 const isWave = wave.divider === d;
                 const isActive = activeDivider === d;
                 const linePath = buildDividerLinePath(
@@ -1074,9 +1504,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               {/* Specular highlight strip */}
               <rect
                 x={yourVesselX}
-                y={LIQUID_TOP}
+                y={geo.liquidTop}
                 width={yourVesselW}
-                height={LIQUID_HEIGHT}
+                height={geo.liquidHeight}
                 fill={`url(#${uid}-glass-spec)`}
                 pointerEvents="none"
               />
@@ -1084,9 +1514,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               {/* Double-rimmed inner glass edge reflection */}
               <path
                 d={`
-                  M ${yourVesselX + 3.5} ${LIQUID_TOP + 2}
-                  L ${yourVesselX + 3.5} ${LIQUID_BOTTOM - 14}
-                  Q ${yourVesselX + 3.5} ${LIQUID_BOTTOM - 3.5}, ${yourVesselX + 14} ${LIQUID_BOTTOM - 3.5}
+                  M ${yourVesselX + 3.5} ${geo.liquidTop + 2}
+                  L ${yourVesselX + 3.5} ${geo.liquidBottom - 14}
+                  Q ${yourVesselX + 3.5} ${geo.liquidBottom - 3.5}, ${yourVesselX + 14} ${geo.liquidBottom - 3.5}
                 `}
                 fill="none"
                 stroke="var(--cc-glass-spec)"
@@ -1096,18 +1526,18 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               />
             </g>
 
-            {/* Full-width direct liquid meniscus drag strips (156x30 centered on y) */}
+            {/* Full-width direct liquid meniscus drag strips */}
             {!revealed &&
               ingredients.slice(0, -1).map((ingAbove, d) => {
                 const ingBelow = ingredients[d + 1];
                 const cum = cumulativeGuess[d] ?? 0;
-                const y = LIQUID_TOP + (cum / 100) * LIQUID_HEIGHT;
+                const y = geo.liquidTop + (cum / 100) * geo.liquidHeight;
                 return (
                   <rect
                     key={`liquid-drag-${ingAbove.id}-${ingBelow.id}`}
-                    x={SINGLE_VESSEL_X}
+                    x={geo.singleVesselX}
                     y={y - 15}
-                    width={SINGLE_VESSEL_W}
+                    width={geo.singleVesselW}
                     height={30}
                     fill="transparent"
                     style={{
@@ -1138,10 +1568,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             {yourLayers.map((layer) => {
               const showLabel = layer.pct >= 11;
               const allowTwoLines = layer.pct >= 20;
+              const maxChars = isDesktop
+                ? revealed
+                  ? 16
+                  : 20
+                : revealed
+                  ? 13
+                  : 18;
               const lines = wrapVesselLabel(
                 layer.ing.name,
                 allowTwoLines,
-                revealed ? 16 : 18,
+                maxChars,
               );
               const inkVar = `var(--cc-pigment-${layer.ing.color}-ink)`;
               const topY =
@@ -1187,63 +1624,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               );
             })}
 
-            {/* Borosilicate cylinder silhouette & double-rimmed pouring lip */}
-            <path
-              d={`
-                M ${yourVesselX - 6} ${LIQUID_TOP - 8}
-                Q ${yourVesselX} ${LIQUID_TOP - 8}, ${yourVesselX} ${LIQUID_TOP}
-                L ${yourVesselX} ${LIQUID_BOTTOM - 14}
-                Q ${yourVesselX} ${LIQUID_BOTTOM}, ${yourVesselX + 14} ${LIQUID_BOTTOM}
-                L ${yourVesselX + yourVesselW - 14} ${LIQUID_BOTTOM}
-                Q ${yourVesselX + yourVesselW} ${LIQUID_BOTTOM}, ${yourVesselX + yourVesselW} ${LIQUID_BOTTOM - 14}
-                L ${yourVesselX + yourVesselW} ${LIQUID_TOP}
-                Q ${yourVesselX + yourVesselW} ${LIQUID_TOP - 8}, ${yourVesselX + yourVesselW + 6} ${LIQUID_TOP - 8}
-              `}
-              fill="none"
-              stroke="var(--cc-glass-rim)"
-              strokeWidth="2.25"
-              strokeLinecap="round"
-              pointerEvents="none"
-            />
-
-            {/* Top double-rimmed glass lip */}
-            <line
-              x1={yourVesselX - 5}
-              y1={LIQUID_TOP - 8}
-              x2={yourVesselX + yourVesselW + 5}
-              y2={LIQUID_TOP - 8}
-              stroke="var(--cc-glass-rim)"
-              strokeWidth="1.5"
-              strokeOpacity="0.65"
-              pointerEvents="none"
-            />
-            <line
-              x1={yourVesselX - 3}
-              y1={LIQUID_TOP - 5.5}
-              x2={yourVesselX + yourVesselW + 3}
-              y2={LIQUID_TOP - 5.5}
-              stroke="var(--cc-glass-spec)"
-              strokeWidth="1.15"
-              pointerEvents="none"
-            />
-
-            {/* Foot / heavy glass base */}
-            <path
-              d={`
-                M ${yourVesselX + 12} ${LIQUID_BOTTOM + 2}
-                L ${yourVesselX + yourVesselW - 12} ${LIQUID_BOTTOM + 2}
-              `}
-              stroke="var(--cc-glass-rim)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeOpacity="0.5"
-              pointerEvents="none"
+            <VesselGlassOutline
+              x={yourVesselX}
+              w={yourVesselW}
+              topY={geo.liquidTop}
+              bottomY={geo.liquidBottom}
             />
 
             {/* Vessel Caption (only shown in twin-vessel reveal mode) */}
             <text
               x={yourVesselX + yourVesselW / 2}
-              y={LIQUID_BOTTOM + 26}
+              y={geo.liquidBottom + 26}
               textAnchor="middle"
               fontSize="12"
               fontWeight="600"
@@ -1262,14 +1653,18 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             {!revealed &&
               ingredients.slice(0, -1).map((_, d) => {
                 const cum = cumulativeGuess[d] ?? 0;
-                const y = LIQUID_TOP + (cum / 100) * LIQUID_HEIGHT;
+                const y = geo.liquidTop + (cum / 100) * geo.liquidHeight;
                 const isActive = activeDivider === d;
                 const lane = dividerLanes[d] ?? 0;
-                const xEnd = SINGLE_VESSEL_X + SINGLE_VESSEL_W + 18 + lane * 34;
+                const xEnd =
+                  geo.singleVesselX +
+                  geo.singleVesselW +
+                  (geo.caliperBaseOffset - 12) +
+                  lane * geo.caliperStep;
                 return (
                   <line
                     key={`caliper-stem-${d}`}
-                    x1={SINGLE_VESSEL_X + SINGLE_VESSEL_W + 2}
+                    x1={geo.singleVesselX + geo.singleVesselW + 2}
                     y1={y}
                     x2={xEnd}
                     y2={y}
@@ -1294,10 +1689,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             >
               {ingredients.slice(0, -1).map((_, d) => {
                 const yLeft =
-                  LIQUID_TOP + ((cumulativeGuess[d] ?? 0) / 100) * LIQUID_HEIGHT;
+                  geo.liquidTop +
+                  ((cumulativeGuess[d] ?? 0) / 100) * geo.liquidHeight;
                 const yRight =
-                  LIQUID_TOP +
-                  ((cumulativeActual[d] ?? 0) / 100) * LIQUID_HEIGHT;
+                  geo.liquidTop +
+                  ((cumulativeActual[d] ?? 0) / 100) * geo.liquidHeight;
                 const isHighlighted =
                   hoveredIndex === d || hoveredIndex === d + 1;
                 return (
@@ -1305,7 +1701,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     key={`bridge-${d}`}
                     x1={yourVesselX + yourVesselW + 4}
                     y1={yLeft}
-                    x2={RIGHT_VESSEL_X - 4}
+                    x2={geo.rightVesselX - 4}
                     y2={yRight}
                     stroke={
                       isHighlighted
@@ -1330,31 +1726,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   : 'opacity var(--ui-dur-base) var(--ui-ease-out)',
               }}
             >
-              {/* Engraved elliptical bench shadow */}
-              <g aria-hidden="true">
-                <ellipse
-                  cx={RIGHT_VESSEL_X + TWIN_VESSEL_W / 2}
-                  cy={LIQUID_BOTTOM + 8}
-                  rx={TWIN_VESSEL_W * 0.45}
-                  ry="4.5"
-                  fill="var(--cc-ink)"
-                  fillOpacity="0.08"
-                />
-                <ellipse
-                  cx={RIGHT_VESSEL_X + TWIN_VESSEL_W / 2}
-                  cy={LIQUID_BOTTOM + 7.5}
-                  rx={TWIN_VESSEL_W * 0.3}
-                  ry="2.2"
-                  fill="var(--cc-ink)"
-                  fillOpacity="0.06"
-                />
-              </g>
+              <VesselBenchShadow
+                x={geo.rightVesselX}
+                w={geo.twinVesselW}
+                bottomY={geo.liquidBottom}
+              />
 
               <rect
-                x={RIGHT_VESSEL_X}
-                y={LIQUID_TOP}
-                width={TWIN_VESSEL_W}
-                height={LIQUID_HEIGHT}
+                x={geo.rightVesselX}
+                y={geo.liquidTop}
+                width={geo.twinVesselW}
+                height={geo.liquidHeight}
                 rx="14"
                 fill="var(--cc-glass-bg)"
               />
@@ -1408,9 +1790,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 {trueLayers.slice(0, -1).map((layer, d) => (
                   <line
                     key={`true-div-${d}`}
-                    x1={RIGHT_VESSEL_X}
+                    x1={geo.rightVesselX}
                     y1={layer.yBot}
-                    x2={RIGHT_VESSEL_X + TWIN_VESSEL_W}
+                    x2={geo.rightVesselX + geo.twinVesselW}
                     y2={layer.yBot}
                     stroke="rgba(20, 18, 16, 0.32)"
                     strokeWidth="1.15"
@@ -1418,22 +1800,20 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   />
                 ))}
 
-                {/* Specular highlight */}
                 <rect
-                  x={RIGHT_VESSEL_X}
-                  y={LIQUID_TOP}
-                  width={TWIN_VESSEL_W}
-                  height={LIQUID_HEIGHT}
+                  x={geo.rightVesselX}
+                  y={geo.liquidTop}
+                  width={geo.twinVesselW}
+                  height={geo.liquidHeight}
                   fill={`url(#${uid}-glass-spec)`}
                   pointerEvents="none"
                 />
 
-                {/* Double-rimmed inner glass edge reflection */}
                 <path
                   d={`
-                    M ${RIGHT_VESSEL_X + 3.5} ${LIQUID_TOP + 2}
-                    L ${RIGHT_VESSEL_X + 3.5} ${LIQUID_BOTTOM - 14}
-                    Q ${RIGHT_VESSEL_X + 3.5} ${LIQUID_BOTTOM - 3.5}, ${RIGHT_VESSEL_X + 14} ${LIQUID_BOTTOM - 3.5}
+                    M ${geo.rightVesselX + 3.5} ${geo.liquidTop + 2}
+                    L ${geo.rightVesselX + 3.5} ${geo.liquidBottom - 14}
+                    Q ${geo.rightVesselX + 3.5} ${geo.liquidBottom - 3.5}, ${geo.rightVesselX + 14} ${geo.liquidBottom - 3.5}
                   `}
                   fill="none"
                   stroke="var(--cc-glass-spec)"
@@ -1447,7 +1827,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               {trueLayers.map((layer) => {
                 const showLabel = layer.pct >= 11 && revealProgress > 0.72;
                 const allowTwoLines = layer.pct >= 20;
-                const lines = wrapVesselLabel(layer.ing.name, allowTwoLines, 16);
+                const lines = wrapVesselLabel(
+                  layer.ing.name,
+                  allowTwoLines,
+                  isDesktop ? 16 : 13,
+                );
                 const inkVar = `var(--cc-pigment-${layer.ing.color}-ink)`;
                 const topY =
                   lines.length === 2 ? layer.midY - 10 : layer.midY - 3;
@@ -1467,7 +1851,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     {lines.map((line, li) => (
                       <text
                         key={li}
-                        x={RIGHT_VESSEL_X + TWIN_VESSEL_W / 2}
+                        x={geo.rightVesselX + geo.twinVesselW / 2}
                         y={topY + li * 11.5}
                         textAnchor="middle"
                         fontSize="10.5"
@@ -1478,7 +1862,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       </text>
                     ))}
                     <text
-                      x={RIGHT_VESSEL_X + TWIN_VESSEL_W / 2}
+                      x={geo.rightVesselX + geo.twinVesselW / 2}
                       y={pctY}
                       textAnchor="middle"
                       className="font-mono-num"
@@ -1492,58 +1876,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 );
               })}
 
-              {/* Borosilicate silhouette */}
-              <path
-                d={`
-                  M ${RIGHT_VESSEL_X - 6} ${LIQUID_TOP - 8}
-                  Q ${RIGHT_VESSEL_X} ${LIQUID_TOP - 8}, ${RIGHT_VESSEL_X} ${LIQUID_TOP}
-                  L ${RIGHT_VESSEL_X} ${LIQUID_BOTTOM - 14}
-                  Q ${RIGHT_VESSEL_X} ${LIQUID_BOTTOM}, ${RIGHT_VESSEL_X + 14} ${LIQUID_BOTTOM}
-                  L ${RIGHT_VESSEL_X + TWIN_VESSEL_W - 14} ${LIQUID_BOTTOM}
-                  Q ${RIGHT_VESSEL_X + TWIN_VESSEL_W} ${LIQUID_BOTTOM}, ${RIGHT_VESSEL_X + TWIN_VESSEL_W} ${LIQUID_BOTTOM - 14}
-                  L ${RIGHT_VESSEL_X + TWIN_VESSEL_W} ${LIQUID_TOP}
-                  Q ${RIGHT_VESSEL_X + TWIN_VESSEL_W} ${LIQUID_TOP - 8}, ${RIGHT_VESSEL_X + TWIN_VESSEL_W + 6} ${LIQUID_TOP - 8}
-                `}
-                fill="none"
-                stroke="var(--cc-glass-rim)"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                pointerEvents="none"
-              />
-              <line
-                x1={RIGHT_VESSEL_X - 5}
-                y1={LIQUID_TOP - 8}
-                x2={RIGHT_VESSEL_X + TWIN_VESSEL_W + 5}
-                y2={LIQUID_TOP - 8}
-                stroke="var(--cc-glass-rim)"
-                strokeWidth="1.5"
-                strokeOpacity="0.65"
-                pointerEvents="none"
-              />
-              <line
-                x1={RIGHT_VESSEL_X - 3}
-                y1={LIQUID_TOP - 5.5}
-                x2={RIGHT_VESSEL_X + TWIN_VESSEL_W + 3}
-                y2={LIQUID_TOP - 5.5}
-                stroke="var(--cc-glass-spec)"
-                strokeWidth="1.15"
-                pointerEvents="none"
-              />
-              <path
-                d={`
-                  M ${RIGHT_VESSEL_X + 12} ${LIQUID_BOTTOM + 2}
-                  L ${RIGHT_VESSEL_X + TWIN_VESSEL_W - 12} ${LIQUID_BOTTOM + 2}
-                `}
-                stroke="var(--cc-glass-rim)"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeOpacity="0.5"
-                pointerEvents="none"
+              <VesselGlassOutline
+                x={geo.rightVesselX}
+                w={geo.twinVesselW}
+                topY={geo.liquidTop}
+                bottomY={geo.liquidBottom}
               />
 
               <text
-                x={RIGHT_VESSEL_X + TWIN_VESSEL_W / 2}
-                y={LIQUID_BOTTOM + 26}
+                x={geo.rightVesselX + geo.twinVesselW / 2}
+                y={geo.liquidBottom + 26}
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="600"
@@ -1555,17 +1897,260 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
           )}
         </svg>
 
+        {/* DESKTOP LEFT ARCHITECTURAL CALLOUT CARDS (Unrevealed & Revealed) */}
+        {isDesktop && (
+          <div
+            role="list"
+            aria-label="Formula ingredients"
+            className="pointer-events-none absolute inset-0"
+          >
+            {ingredients.map((ing, i) => {
+              const currentPct = guess[i] ?? 0;
+              const isLocked = Boolean(locked[i]);
+              const canToggleLock = isLocked || unlockedCount > 2;
+              const isTouchedByDivider =
+                !revealed &&
+                activeDivider !== null &&
+                (activeDivider === i || activeDivider + 1 === i);
+              const isHovered = hoveredIndex === i;
+
+              const calloutY = leftCalloutYs[i] ?? yourLayers[i]?.midY ?? 150;
+              const topPct = (calloutY / geo.viewBoxH) * 100;
+              const leftPct = 0;
+              const widthPct = ((revealed ? 156 : 216) / geo.viewBoxW) * 100;
+
+              return (
+                <div
+                  key={`left-callout-${ing.id}`}
+                  role="listitem"
+                  onMouseEnter={() => onHoverIndex(i)}
+                  onMouseLeave={() => onHoverIndex(null)}
+                  onFocus={() => onHoverIndex(i)}
+                  onBlur={(e) => {
+                    if (
+                      !e.currentTarget.contains(e.relatedTarget as Node | null)
+                    ) {
+                      onHoverIndex(null);
+                    }
+                  }}
+                  style={{
+                    top: `${topPct}%`,
+                    left: `${leftPct}%`,
+                    width: `${widthPct}%`,
+                    transform: 'translateY(-50%)',
+                    borderColor:
+                      isHovered || isTouchedByDivider
+                        ? 'var(--cc-copper)'
+                        : 'var(--cc-border)',
+                    transition: prefersReducedMotion
+                      ? 'none'
+                      : 'top var(--ui-dur-fast) var(--ui-ease-out), border-color var(--ui-dur-fast) var(--ui-ease-out), background-color var(--ui-dur-fast) var(--ui-ease-out)',
+                  }}
+                  className="pointer-events-auto absolute flex items-center gap-2 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
+                >
+                  <PigmentDot
+                    color={ing.color}
+                    pattern={ing.pattern}
+                    uid={uid}
+                    size={16}
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="line-clamp-2 text-[12px] font-semibold leading-[1.15]"
+                      style={{ color: 'var(--cc-ink)' }}
+                    >
+                      {ing.name}
+                    </div>
+                    <p
+                      title={ing.descriptor}
+                      className="mt-0.5 line-clamp-2 text-[10.5px] leading-[1.2]"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      {ing.descriptor}
+                    </p>
+                  </div>
+
+                  {!revealed && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className="font-mono-num min-w-[2.4rem] text-right text-[13.5px] font-semibold transition-[color] duration-150"
+                        style={{
+                          color: isTouchedByDivider
+                            ? 'var(--cc-copper)'
+                            : 'var(--cc-ink)',
+                        }}
+                      >
+                        {currentPct}%
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => onToggleLock(i)}
+                        disabled={!canToggleLock}
+                        aria-pressed={isLocked}
+                        aria-label={
+                          !canToggleLock
+                            ? `Cannot lock ${ing.name}; at least two layers must remain unlocked`
+                            : isLocked
+                              ? `Unlock ${ing.name}`
+                              : `Lock ${ing.name}`
+                        }
+                        title={
+                          !canToggleLock
+                            ? 'At least two layers must remain unlocked to balance 100%'
+                            : isLocked
+                              ? `Unlock ${ing.name}`
+                              : `Lock ${ing.name} proportion`
+                        }
+                        className="ui-press hit-target-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{
+                          backgroundColor: isLocked
+                            ? 'var(--cc-copper-soft)'
+                            : 'transparent',
+                          borderColor: isLocked
+                            ? 'var(--cc-copper)'
+                            : 'var(--cc-border)',
+                          color: isLocked
+                            ? 'var(--cc-copper)'
+                            : 'var(--cc-muted)',
+                        }}
+                      >
+                        {isLocked ? (
+                          <Lock
+                            size={14}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Unlock
+                            size={14}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* DESKTOP RIGHT RESULT CALLOUTS (Revealed only) */}
+        {isDesktop && revealed && actual && (
+          <div
+            aria-label="Layer accuracy results"
+            className="pointer-events-none absolute inset-0"
+          >
+            {ingredients.map((ing, i) => {
+              const currentPct = guess[i] ?? 0;
+              const actualPct = actual[i];
+              const deltaInfo =
+                actualPct !== undefined
+                  ? getDeltaStyle(currentPct - actualPct)
+                  : null;
+              const isHovered = hoveredIndex === i;
+
+              const calloutY = rightCalloutYs[i] ?? finalTrueMidYs[i] ?? 150;
+              const topPct = (calloutY / geo.viewBoxH) * 100;
+              const leftPct = (528 / geo.viewBoxW) * 100;
+              const widthPct = (148 / geo.viewBoxW) * 100;
+
+              return (
+                <div
+                  key={`right-callout-${ing.id}`}
+                  onMouseEnter={() => onHoverIndex(i)}
+                  onMouseLeave={() => onHoverIndex(null)}
+                  style={{
+                    top: `${topPct}%`,
+                    left: `${leftPct}%`,
+                    width: `${widthPct}%`,
+                    transform: 'translateY(-50%)',
+                    opacity: revealCalloutOpacity,
+                    borderColor: isHovered
+                      ? 'var(--cc-copper)'
+                      : 'var(--cc-border)',
+                    transition: prefersReducedMotion
+                      ? 'none'
+                      : 'border-color var(--ui-dur-fast) var(--ui-ease-out)',
+                  }}
+                  className="pointer-events-auto absolute rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-center gap-1 text-[11px] leading-tight">
+                    <span
+                      className="font-mono-num font-medium"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      <span
+                        className="font-sans text-[10px] font-normal"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      >
+                        Your{' '}
+                      </span>
+                      {currentPct}%
+                    </span>
+                    <ArrowRight
+                      size={11}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    />
+                    <span
+                      className="font-mono-num font-semibold"
+                      style={{ color: 'var(--cc-ink)' }}
+                    >
+                      <span
+                        className="font-sans text-[10px] font-normal"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      >
+                        True{' '}
+                      </span>
+                      {actualPct ?? '—'}%
+                    </span>
+                  </div>
+
+                  {deltaInfo && (
+                    <div className="mt-1 flex justify-center">
+                      <span
+                        className="ui-badge-pop font-mono-num inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: deltaInfo.bg,
+                          color: deltaInfo.fg,
+                        }}
+                      >
+                        {deltaInfo.isExact && (
+                          <Check
+                            size={11}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {deltaInfo.label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Accessible HTML Overlay Copper Caliper Handles (>= 44x44px hit targets) */}
         {!revealed &&
           ingredients.slice(0, -1).map((ingAbove, d) => {
             const ingBelow = ingredients[d + 1];
             const cumPct = cumulativeGuess[d] ?? 0;
-            const ySvg = LIQUID_TOP + (cumPct / 100) * LIQUID_HEIGHT;
-            const topPct = (ySvg / VIEWBOX_H) * 100;
+            const ySvg = geo.liquidTop + (cumPct / 100) * geo.liquidHeight;
+            const topPct = (ySvg / geo.viewBoxH) * 100;
             const lane = dividerLanes[d] ?? 0;
             const leftPct =
-              ((SINGLE_VESSEL_X + SINGLE_VESSEL_W + 30 + lane * 34) /
-                VIEWBOX_W) *
+              ((geo.singleVesselX +
+                geo.singleVesselW +
+                geo.caliperBaseOffset +
+                lane * geo.caliperStep) /
+                geo.viewBoxW) *
               100;
             const isDragging = draggingDivider === d;
             const isCaliperActive = activeDivider === d;
@@ -1613,7 +2198,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     : 'z-20 cursor-grab'
                 }`}
               >
-                {/* Visual copper caliper pill */}
                 <span
                   aria-hidden="true"
                   className={`flex h-[20px] w-[30px] items-center justify-center rounded-full border shadow-sm transition-[transform,background-color,border-color] duration-150 ${
@@ -1674,15 +2258,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         {!revealed && draggingDivider !== null && (
           <div
             aria-live="polite"
-            className="pointer-events-none absolute right-2 z-40 max-w-[172px] rounded-[10px] border px-2.5 py-1.5 shadow-sm"
+            className={`pointer-events-none absolute z-40 max-w-[152px] rounded-[10px] border px-2.5 py-1.5 shadow-sm backdrop-blur-sm ${
+              isDesktop ? 'right-1' : 'left-1'
+            }`}
             style={{
               top: `clamp(8px, calc(${
-                ((LIQUID_TOP +
+                ((geo.liquidTop +
                   ((cumulativeGuess[draggingDivider] ?? 0) / 100) *
-                    LIQUID_HEIGHT) /
-                  VIEWBOX_H) *
+                    geo.liquidHeight) /
+                  geo.viewBoxH) *
                 100
-              }% - 58px), calc(100% - 62px))`,
+              }% - 52px), calc(100% - 58px))`,
               backgroundColor: 'var(--cc-surface-raised)',
               borderColor: 'var(--cc-copper)',
             }}
@@ -1718,6 +2304,175 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
           </div>
         )}
       </div>
+
+      {/* MOBILE COMPACT TRANSLUCENT MICRO-LEGEND (< 640px) */}
+      {!isDesktop && (
+        <div
+          role="list"
+          aria-label="Formula ingredients"
+          className="mt-2 grid grid-cols-1 gap-1.5 min-[520px]:grid-cols-2"
+        >
+          {ingredients.map((ing, i) => {
+            const currentPct = guess[i] ?? 0;
+            const actualPct = actual?.[i];
+            const isLocked = Boolean(locked[i]);
+            const canToggleLock = isLocked || unlockedCount > 2;
+            const isHovered = hoveredIndex === i;
+            const isTouchedByDivider =
+              !revealed &&
+              activeDivider !== null &&
+              (activeDivider === i || activeDivider + 1 === i);
+
+            const deltaInfo =
+              revealed && actualPct !== undefined
+                ? getDeltaStyle(currentPct - actualPct)
+                : null;
+
+            return (
+              <div
+                key={`mobile-chip-${ing.id}`}
+                role="listitem"
+                onMouseEnter={() => onHoverIndex(i)}
+                onMouseLeave={() => onHoverIndex(null)}
+                onFocus={() => onHoverIndex(i)}
+                onBlur={(e) => {
+                  if (
+                    !e.currentTarget.contains(e.relatedTarget as Node | null)
+                  ) {
+                    onHoverIndex(null);
+                  }
+                }}
+                style={{
+                  borderColor:
+                    isHovered || isTouchedByDivider
+                      ? 'var(--cc-copper)'
+                      : 'var(--cc-border)',
+                }}
+                className="flex min-h-[44px] items-center justify-between gap-2 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2.5 py-1.5 backdrop-blur-sm transition-[border-color,background-color] duration-150"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <PigmentDot
+                    color={ing.color}
+                    pattern={ing.pattern}
+                    uid={uid}
+                    size={16}
+                  />
+                  <span
+                    className="truncate text-[13px] font-semibold"
+                    style={{ color: 'var(--cc-ink)' }}
+                  >
+                    {ing.name}
+                  </span>
+                </div>
+
+                {!revealed ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className="font-mono-num min-w-[2.5rem] text-right text-[14px] font-semibold transition-[color] duration-150"
+                      style={{
+                        color: isTouchedByDivider
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-ink)',
+                      }}
+                    >
+                      {currentPct}%
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleLock(i)}
+                      disabled={!canToggleLock}
+                      aria-pressed={isLocked}
+                      aria-label={
+                        !canToggleLock
+                          ? `Cannot lock ${ing.name}; at least two layers must remain unlocked`
+                          : isLocked
+                            ? `Unlock ${ing.name}`
+                            : `Lock ${ing.name}`
+                      }
+                      title={
+                        !canToggleLock
+                          ? 'At least two layers must remain unlocked to balance 100%'
+                          : isLocked
+                            ? `Unlock ${ing.name}`
+                            : `Lock ${ing.name} proportion`
+                      }
+                      className="ui-press hit-target-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                      style={{
+                        backgroundColor: isLocked
+                          ? 'var(--cc-copper-soft)'
+                          : 'transparent',
+                        borderColor: isLocked
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-border)',
+                        color: isLocked
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-muted)',
+                      }}
+                    >
+                      {isLocked ? (
+                        <Lock
+                          size={14}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Unlock
+                          size={14}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex items-center gap-1 text-[11.5px]">
+                      <span
+                        className="font-mono-num font-medium"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      >
+                        {currentPct}%
+                      </span>
+                      <ArrowRight
+                        size={11}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        style={{ color: 'var(--cc-muted)' }}
+                      />
+                      <span
+                        className="font-mono-num font-semibold"
+                        style={{ color: 'var(--cc-ink)' }}
+                      >
+                        {actualPct ?? '—'}%
+                      </span>
+                    </div>
+
+                    {deltaInfo && (
+                      <span
+                        className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: deltaInfo.bg,
+                          color: deltaInfo.fg,
+                        }}
+                      >
+                        {deltaInfo.isExact && (
+                          <Check
+                            size={11}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {deltaInfo.label}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

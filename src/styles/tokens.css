@@ -37,10 +37,12 @@
   --cc-danger: oklch(50% 0.16 25);
   --cc-danger-bg: oklch(93% 0.04 25);
 
-  /* Glass Vessel Highlights */
+  /* Glass Vessel Highlights & Translucent Frosted Panels */
   --cc-glass-rim: oklch(72% 0.02 200);
   --cc-glass-bg: oklch(99% 0.005 200 / 0.55);
   --cc-glass-spec: oklch(100% 0 0 / 0.52);
+  --cc-glass-panel: oklch(98.6% 0.007 85 / 0.80);
+  --cc-glass-panel-strong: oklch(99.2% 0.005 85 / 0.90);
 
   /* Mineral & Botanical Layer Pigments */
   --cc-pigment-ochre: oklch(72% 0.125 78);
@@ -113,6 +115,8 @@
   --cc-glass-rim: oklch(52% 0.025 220);
   --cc-glass-bg: oklch(22% 0.02 240 / 0.55);
   --cc-glass-spec: oklch(100% 0 0 / 0.18);
+  --cc-glass-panel: oklch(18% 0.016 250 / 0.78);
+  --cc-glass-panel-strong: oklch(20% 0.018 250 / 0.88);
 
   --cc-pigment-ochre: oklch(74% 0.13 80);
   --cc-pigment-ochre-ink: oklch(17% 0.03 72);

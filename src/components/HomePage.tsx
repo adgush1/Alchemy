@@ -3,20 +3,17 @@ import {
   Archive,
   ArrowRight,
   Calendar,
-  Check,
   FileText,
   Flame,
   FlaskConical,
   HelpCircle,
 } from 'lucide-react';
 import { ROUNDS_PER_EDITION, TOTAL_EDITIONS } from '../data/puzzles';
-import { SpecimenIllustration } from './SpecimenIllustration';
-import type { DailyProgress, PlayerStats, Puzzle } from '../types/game';
+import type { DailyProgress, PlayerStats } from '../types/game';
 
 export interface HomePageProps {
   editionNumber: number;
   dateKey: string;
-  dailyPuzzles: Puzzle[];
   dailyProgress: DailyProgress;
   stats: PlayerStats;
   onStartDaily: () => void;
@@ -298,7 +295,6 @@ function HeroDisplayVessel() {
 export function HomePage({
   editionNumber,
   dateKey,
-  dailyPuzzles,
   dailyProgress,
   stats,
   onStartDaily,
@@ -315,7 +311,7 @@ export function HomePage({
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-6 sm:px-6 sm:py-9">
       <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12">
-        {/* Left column: Hero Copy, Daily Specimen Medallions & Doors */}
+        {/* Left column: Hero Copy, Spoiler-Free Status & Doors */}
         <section aria-labelledby="home-hero-heading" className="min-w-0">
           <h1
             id="home-hero-heading"
@@ -325,14 +321,13 @@ export function HomePage({
           </h1>
 
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-base">
-            Pour and calibrate the verified proportions behind everyday foods,
-            materials, and systems. Five daily specimens—drag the copper
-            calipers to find the true balance.
+            Pour and calibrate what everyday things are really made of. Drag the
+            liquid layers to find the true balance.
           </p>
 
-          {/* Edition metadata pill */}
+          {/* Translucent Edition metadata pill & Streak */}
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--cc-ink-secondary)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-3.5 py-1.5 text-xs font-medium text-[var(--cc-ink-secondary)] backdrop-blur-md">
               <Calendar
                 className="h-3.5 w-3.5 shrink-0 text-[var(--cc-copper)]"
                 strokeWidth={1.75}
@@ -345,7 +340,7 @@ export function HomePage({
             </span>
 
             {stats.currentStreak > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-copper)]/35 bg-[var(--cc-copper-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--cc-copper-ink)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-copper)]/35 bg-[var(--cc-copper-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--cc-copper-ink)] backdrop-blur-md">
                 <Flame
                   className="h-3.5 w-3.5 shrink-0"
                   strokeWidth={1.75}
@@ -358,43 +353,38 @@ export function HomePage({
             )}
           </div>
 
-          {/* Today's 5 Specimen Medallions */}
-          <ul
-            aria-label="Today's five specimens"
-            className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5"
-          >
-            {dailyPuzzles.map((puzzle, idx) => {
-              const result = dailyProgress.results[idx];
-              const isLastOdd =
-                idx === dailyPuzzles.length - 1 && dailyPuzzles.length % 2 === 1;
-              return (
-                <li
-                  key={puzzle.id}
-                  className={`relative flex min-w-0 flex-col items-center gap-1.5 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2.5 py-3 text-center ${
-                    isLastOdd ? 'col-span-2 sm:col-span-1' : ''
-                  }`}
-                >
-                  {result && (
-                    <span
-                      className="ui-badge-pop absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-full bg-[var(--cc-success-bg)] px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--cc-success)]"
-                      title={`Purity ${result.score} out of 100`}
+          {/* Spoiler-free in-progress round pills (1..5, zero titles, zero icons) */}
+          {completedCount > 0 && !isCompleted && (
+            <div
+              aria-label={`Daily progress: ${completedCount} of ${ROUNDS_PER_EDITION} specimens completed`}
+              className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-3 py-1.5 backdrop-blur-md"
+            >
+              <span className="font-mono-num text-xs font-medium text-[var(--cc-ink-secondary)]">
+                Today
+              </span>
+              <ol className="flex items-center gap-1.5">
+                {Array.from({ length: ROUNDS_PER_EDITION }, (_, idx) => {
+                  const isDone = Boolean(dailyProgress.results[idx]);
+                  const isCurrent = !isDone && idx === dailyProgress.currentRound;
+                  return (
+                    <li
+                      key={idx}
+                      aria-label={`Specimen ${idx + 1}: ${isDone ? 'completed' : isCurrent ? 'in progress' : 'unopened'}`}
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full border font-mono-num text-[11px] font-semibold ${
+                        isDone
+                          ? 'border-[var(--cc-primary)] bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
+                          : isCurrent
+                            ? 'border-[var(--cc-copper)] bg-[var(--cc-copper-soft)] text-[var(--cc-ink)]'
+                            : 'border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/75 text-[var(--cc-ink-secondary)]'
+                      }`}
                     >
-                      <Check
-                        className="h-2.5 w-2.5 shrink-0"
-                        strokeWidth={2.5}
-                        aria-hidden="true"
-                      />
-                      <span>{result.score}</span>
-                    </span>
-                  )}
-                  <SpecimenIllustration id={puzzle.illustration} size={32} />
-                  <span className="w-full text-[11.5px] font-medium leading-[1.25] text-[var(--cc-ink)] [text-wrap:balance]">
-                    {puzzle.title}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                      {idx + 1}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
 
           {/* Primary CTA */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -403,7 +393,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={onOpenSummary}
-                  className="ui-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-[var(--cc-primary)] px-6 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)] sm:flex-initial"
+                  className="ui-press inline-flex min-h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-[var(--cc-primary)] px-6 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] shadow-md hover:bg-[var(--cc-primary-hover)] sm:flex-initial"
                 >
                   <FileText
                     className="h-[18px] w-[18px] shrink-0"
@@ -415,7 +405,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={onStartDaily}
-                  className="ui-press inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface)] px-5 py-3 text-sm font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-ink)]"
+                  className="ui-press inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface)]/78 px-5 py-3 text-sm font-semibold text-[var(--cc-ink)] backdrop-blur-md hover:border-[var(--cc-ink)]"
                 >
                   <span>Inspect Rounds</span>
                 </button>
@@ -424,7 +414,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onStartDaily}
-                className="ui-press inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[var(--cc-primary)] px-7 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)] sm:w-auto"
+                className="ui-press inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[var(--cc-primary)] px-7 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] shadow-md hover:bg-[var(--cc-primary-hover)] sm:w-auto"
               >
                 <span>
                   {completedCount > 0
@@ -445,7 +435,7 @@ export function HomePage({
             <button
               type="button"
               onClick={onOpenArchive}
-              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-4 py-2 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-border-strong)] sm:text-[13px]"
+              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-4 py-2 text-xs font-semibold text-[var(--cc-ink)] backdrop-blur-md hover:border-[var(--cc-border-strong)] sm:text-[13px]"
             >
               <Archive
                 className="h-4 w-4 shrink-0 text-[var(--cc-ink-secondary)]"
@@ -458,7 +448,7 @@ export function HomePage({
             <button
               type="button"
               onClick={onStartPractice}
-              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-4 py-2 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-border-strong)] sm:text-[13px]"
+              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-4 py-2 text-xs font-semibold text-[var(--cc-ink)] backdrop-blur-md hover:border-[var(--cc-border-strong)] sm:text-[13px]"
             >
               <FlaskConical
                 className="h-4 w-4 shrink-0 text-[var(--cc-primary)]"
@@ -471,7 +461,7 @@ export function HomePage({
             <button
               type="button"
               onClick={onOpenHowToPlay}
-              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-4 py-2 text-xs font-semibold text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:text-[13px]"
+              className="ui-press inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-4 py-2 text-xs font-semibold text-[var(--cc-ink-secondary)] backdrop-blur-md hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:text-[13px]"
             >
               <HelpCircle
                 className="h-4 w-4 shrink-0"
@@ -483,32 +473,38 @@ export function HomePage({
           </div>
         </section>
 
-        {/* Right column: Sculptural Hero Vessel Showcase inside archival drafting card */}
+        {/* Right column: Floating Hero Vessel over animated atelier with soft frosted pedestal halo & corner ticks */}
         <aside
           aria-label="Apothecary vessel preview"
-          className="relative rounded-[24px] border border-[var(--cc-border)] bg-[var(--cc-surface)] p-5 shadow-[var(--cc-shadow-card)] sm:p-6"
+          className="relative flex flex-col items-center justify-center px-6 py-6 sm:px-8 sm:py-8"
         >
-          {/* Corner drafting ticks */}
+          {/* Soft frosted pedestal halo so the animated scene breathes right behind the vessel */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-10 top-10 bottom-14 -z-10 rounded-full bg-[var(--cc-surface)]/32 blur-2xl"
+          />
+
+          {/* Fine corner register ticks */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 left-3.5 h-3 w-3 border-t border-l border-[var(--cc-border-strong)]"
+            className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 border-t border-l border-[var(--cc-border-strong)]/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 right-3.5 h-3 w-3 border-t border-r border-[var(--cc-border-strong)]"
+            className="pointer-events-none absolute top-2 right-2 h-3.5 w-3.5 border-t border-r border-[var(--cc-border-strong)]/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-3.5 left-3.5 h-3 w-3 border-b border-l border-[var(--cc-border-strong)]"
+            className="pointer-events-none absolute bottom-2 left-2 h-3.5 w-3.5 border-b border-l border-[var(--cc-border-strong)]/70"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-3.5 bottom-3.5 h-3 w-3 border-r border-b border-[var(--cc-border-strong)]"
+            className="pointer-events-none absolute right-2 bottom-2 h-3.5 w-3.5 border-r border-b border-[var(--cc-border-strong)]/70"
           />
 
           <HeroDisplayVessel />
 
-          <div className="mt-3 flex items-center justify-center gap-2 border-t border-[var(--cc-border)] pt-3 text-center font-mono-num text-[11px] font-medium text-[var(--cc-muted)]">
+          <div className="mt-3 inline-flex items-center justify-center gap-2 rounded-full border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/72 px-4 py-1.5 text-center font-mono-num text-[11px] font-medium text-[var(--cc-ink-secondary)] backdrop-blur-md">
             <span>Daily</span>
             <span aria-hidden="true">·</span>
             <span>5 Specimens</span>

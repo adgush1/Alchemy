@@ -198,6 +198,79 @@
   animation-delay: var(--cc-wave-delay, 0s);
 }
 
+/* ==========================================================================
+   Living Atelier Scene Helpers & Frosted Surfaces
+   ========================================================================== */
+
+.cc-glass-panel {
+  background-color: var(--cc-glass-panel);
+  backdrop-filter: blur(12px) saturate(1.1);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+
+.cc-glass-panel-strong {
+  background-color: var(--cc-glass-panel-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+}
+
+@keyframes cc-sway {
+  0%,
+  100% {
+    transform: rotate(-2.2deg) translateX(0px);
+  }
+  50% {
+    transform: rotate(2.4deg) translateX(2px);
+  }
+}
+
+.cc-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: cc-sway var(--cc-sway-dur, 7.5s) var(--ui-ease-in-out) infinite;
+  animation-delay: var(--cc-sway-delay, 0s);
+}
+
+@keyframes cc-steam-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) translateX(0px) scaleY(0.92);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0.35;
+    transform: translateY(-16px) translateX(4px) scaleY(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-32px) translateX(-2px) scaleY(1.1);
+  }
+}
+
+.cc-steam-rise {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: cc-steam-rise var(--cc-steam-dur, 6.4s) var(--ui-ease-in-out) infinite;
+  animation-delay: var(--cc-steam-delay, 0s);
+}
+
+@keyframes cc-twinkle {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+.cc-twinkle {
+  animation: cc-twinkle var(--cc-twinkle-dur, 4.8s) var(--ui-ease-in-out) infinite;
+  animation-delay: var(--cc-twinkle-delay, 0s);
+}
+
 /* Extended >=44x44px hit zone helper for compact icon controls */
 .hit-target-44 {
   position: relative;
@@ -237,5 +310,20 @@
 
   .cc-wave-breath {
     animation: none !important;
+  }
+
+  .cc-sway {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .cc-steam-rise {
+    animation: none !important;
+    opacity: 0.25;
+  }
+
+  .cc-twinkle {
+    animation: none !important;
+    opacity: 0.45;
   }
 }

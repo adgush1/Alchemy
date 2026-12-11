@@ -28,8 +28,8 @@ import {
   playLockSound,
   playPourRevealSound,
 } from './lib/audio';
+import { AmbientLabScene } from './components/AmbientLabScene';
 import { ConcoctVessel } from './components/ConcoctVessel';
-import { FormulaControls } from './components/FormulaControls';
 import { Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { ProgressRail } from './components/ProgressRail';
@@ -105,6 +105,7 @@ export function App() {
   // UI & Modal state
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [activeDivider, setActiveDivider] = useState<number | null>(null);
+  const [revealPulse, setRevealPulse] = useState<number>(0);
   const [hasInteracted, setHasInteracted] = useState<boolean>(false);
   const [announcement, setAnnouncement] = useState<string>('');
 
@@ -270,6 +271,7 @@ export function App() {
     };
 
     playPourRevealSound(score, muted);
+    setRevealPulse((p) => p + 1);
 
     announce(
       `Specimen revealed: ${activePuzzle.title}. Purity score ${score} out of 100.`
@@ -417,65 +419,94 @@ export function App() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--cc-canvas)] text-[var(--cc-ink)]">
-      <Header
-        screen={screen}
-        mode={mode}
-        editionNumber={activeEditionNumber}
-        dateKey={daily.dateKey}
-        muted={muted}
+    <div className="relative min-h-dvh bg-[var(--cc-canvas)] text-[var(--cc-ink)]">
+      <AmbientLabScene
         theme={theme}
-        onGoHome={handleGoHome}
-        onChangeMode={handleChangeMode}
-        onOpenArchive={() => setArchiveOpen(true)}
-        onOpenHowToPlay={() => setHowToPlayOpen(true)}
-        onOpenStats={() => setStatsOpen(true)}
-        onToggleMute={handleToggleMute}
-        onToggleTheme={handleToggleTheme}
+        dragActive={activeDivider !== null}
+        revealPulse={revealPulse}
       />
 
-      {screen === 'home' ? (
-        <HomePage
-          editionNumber={daily.editionNumber}
+      <div className="relative z-10 flex min-h-dvh flex-col">
+        <Header
+          screen={screen}
+          mode={mode}
+          editionNumber={activeEditionNumber}
           dateKey={daily.dateKey}
-          dailyPuzzles={daily.puzzles}
-          dailyProgress={dailyProgress}
-          stats={stats}
-          onStartDaily={() => {
-            setMode('daily');
-            setScreen('play');
-            setHoveredIndex(null);
-            setActiveDivider(null);
-          }}
+          muted={muted}
+          theme={theme}
+          onGoHome={handleGoHome}
+          onChangeMode={handleChangeMode}
           onOpenArchive={() => setArchiveOpen(true)}
-          onStartPractice={() => handleLaunchPractice('all')}
           onOpenHowToPlay={() => setHowToPlayOpen(true)}
-          onOpenSummary={() => {
-            setMode('daily');
-            setSummaryOpen(true);
-          }}
+          onOpenStats={() => setStatsOpen(true)}
+          onToggleMute={handleToggleMute}
+          onToggleTheme={handleToggleTheme}
         />
-      ) : (
-        activePuzzle && (
-          <>
-            <ProgressRail
-              mode={mode}
-              currentRound={activeProgress.currentRound}
-              results={activeProgress.results}
-              completed={activeProgress.completed}
-              totalScore={activeProgress.totalScore}
-              onSelectRound={handleSelectRound}
-              onOpenSummary={() => setSummaryOpen(true)}
-              practiceCategory={practiceCategory}
-              onChangePracticeCategory={(cat) => resetPracticeTo(cat, 0, false)}
-              practiceScore={practiceResult?.score ?? null}
-              practiceCount={practiceCount}
-            />
 
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6 sm:py-6">
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] lg:gap-8">
-                {/* Left Stage: Borosilicate Vessel */}
-                <div className="min-w-0 rounded-[20px] border border-[var(--cc-border)] bg-[var(--cc-surface)] p-3 shadow-[var(--cc-shadow-card)] sm:p-5">
+        {screen === 'home' ? (
+          <HomePage
+            editionNumber={daily.editionNumber}
+            dateKey={daily.dateKey}
+            dailyProgress={dailyProgress}
+            stats={stats}
+            onStartDaily={() => {
+              setMode('daily');
+              setScreen('play');
+              setHoveredIndex(null);
+              setActiveDivider(null);
+            }}
+            onOpenArchive={() => setArchiveOpen(true)}
+            onStartPractice={() => handleLaunchPractice('all')}
+            onOpenHowToPlay={() => setHowToPlayOpen(true)}
+            onOpenSummary={() => {
+              setMode('daily');
+              setSummaryOpen(true);
+            }}
+          />
+        ) : (
+          activePuzzle && (
+            <>
+              <ProgressRail
+                mode={mode}
+                currentRound={activeProgress.currentRound}
+                results={activeProgress.results}
+                completed={activeProgress.completed}
+                totalScore={activeProgress.totalScore}
+                onSelectRound={handleSelectRound}
+                onOpenSummary={() => setSummaryOpen(true)}
+                practiceCategory={practiceCategory}
+                onChangePracticeCategory={(cat) => resetPracticeTo(cat, 0, false)}
+                practiceScore={practiceResult?.score ?? null}
+                practiceCount={practiceCount}
+              />
+
+              <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 py-2 sm:px-6 sm:py-3">
+                {/* 1. Centered Specimen Masthead */}
+                <header className="flex w-full max-w-2xl items-center justify-center gap-3 sm:gap-4">
+                  <div className="shrink-0 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/80 p-2 shadow-xs backdrop-blur-md">
+                    <SpecimenIllustration
+                      id={activePuzzle.illustration}
+                      size={56}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <h1 className="font-display text-[22px] font-medium leading-[1.12] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[28px]">
+                        {activePuzzle.title}
+                      </h1>
+                      <span className="inline-flex items-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--cc-ink-secondary)] backdrop-blur-md">
+                        {activePuzzle.basis} ·{' '}
+                        {CATEGORY_META[activePuzzle.category].label}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[15px]">
+                      {activePuzzle.prompt}
+                    </p>
+                  </div>
+                </header>
+
+                {/* 2. Dead-Center Hero ConcoctVessel */}
+                <div className="my-1 flex w-full max-w-[740px] flex-1 items-center justify-center sm:my-1.5">
                   <ConcoctVessel
                     ingredients={activePuzzle.ingredients}
                     guess={currentGuess}
@@ -483,76 +514,43 @@ export function App() {
                     revealed={isRevealed}
                     locked={currentLocked}
                     onChangeGuess={handleChangeGuess}
+                    onToggleLock={handleToggleLock}
                     onFirstInteract={handleFirstInteract}
                     muted={muted}
                     hoveredIndex={hoveredIndex}
                     onHoverIndex={setHoveredIndex}
                     onActiveDividerChange={setActiveDivider}
                   />
-
-                  <p
-                    aria-hidden={hasInteracted || isRevealed}
-                    className={`mt-2 text-center text-xs text-[var(--cc-muted)] transition-opacity duration-300 ${
-                      hasInteracted || isRevealed
-                        ? 'pointer-events-none opacity-0'
-                        : 'opacity-100'
-                    }`}
-                  >
-                    Drag any liquid layer or copper caliper to mix
-                  </p>
                 </div>
 
-                {/* Right Specimen Sheet: Masthead, Controls, Pour CTA / RevealCard */}
-                <div className="min-w-0 space-y-4">
-                  {/* Specimen Masthead */}
-                  <div className="flex items-start gap-3.5 sm:gap-4">
-                    <div className="shrink-0 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] p-2.5">
-                      <SpecimenIllustration
-                        id={activePuzzle.illustration}
-                        size={72}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h1 className="font-display text-[26px] font-medium leading-[1.12] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[32px]">
-                        {activePuzzle.title}
-                      </h1>
-                      <p className="mt-1.5 text-[15px] leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty]">
-                        {activePuzzle.prompt}
-                      </p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--cc-ink-secondary)]">
-                          {activePuzzle.basis} ·{' '}
-                          {CATEGORY_META[activePuzzle.category].label}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <FormulaControls
-                    ingredients={activePuzzle.ingredients}
-                    guess={currentGuess}
-                    actual={currentActual}
-                    revealed={isRevealed}
-                    locked={currentLocked}
-                    activeDivider={activeDivider}
-                    onToggleLock={handleToggleLock}
-                    hoveredIndex={hoveredIndex}
-                    onHoverIndex={setHoveredIndex}
-                  />
-
+                {/* 3. Centered Bottom CTA / Reveal Area */}
+                <div className="mt-1 flex w-full max-w-2xl flex-col items-center gap-2 pb-1">
                   {!isRevealed ? (
-                    <button
-                      type="button"
-                      onClick={handlePourAndReveal}
-                      className="ui-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--cc-primary)] px-5 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
-                    >
-                      <FlaskConical
-                        className="h-[18px] w-[18px] shrink-0"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span>Pour &amp; Reveal</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePourAndReveal}
+                        className="ui-press inline-flex min-h-[48px] min-w-[240px] items-center justify-center gap-2 rounded-full bg-[var(--cc-primary)] px-7 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] shadow-md hover:bg-[var(--cc-primary-hover)]"
+                      >
+                        <FlaskConical
+                          className="h-[18px] w-[18px] shrink-0"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Pour &amp; Reveal</span>
+                      </button>
+
+                      <p
+                        aria-hidden={hasInteracted}
+                        className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
+                          hasInteracted
+                            ? 'pointer-events-none opacity-0'
+                            : 'opacity-100'
+                        }`}
+                      >
+                        Drag any liquid layer or copper caliper to mix
+                      </p>
+                    </>
                   ) : (
                     revealedResult && (
                       <RevealCard
@@ -567,53 +565,53 @@ export function App() {
                     )
                   )}
                 </div>
-              </div>
-            </main>
-          </>
-        )
-      )}
+              </main>
+            </>
+          )
+        )}
 
-      {/* Pre-mounted polite live region for screen readers */}
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
+        {/* Pre-mounted polite live region for screen readers */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {announcement}
+        </div>
+
+        {/* Overlays & Drawers */}
+        <SummaryModal
+          open={summaryOpen}
+          mode={mode}
+          theme={theme}
+          editionNumber={activeEditionNumber}
+          dateKey={activeDateKey}
+          puzzles={activeEditionPuzzles}
+          results={activeProgress.results}
+          totalScore={activeProgress.totalScore}
+          stats={stats}
+          onClose={() => setSummaryOpen(false)}
+          onInspectRound={handleSelectRound}
+          onAnnounce={announce}
+        />
+
+        <ArchiveDrawer
+          open={archiveOpen}
+          mode={mode}
+          activeEditionNumber={archiveEditionNumber}
+          dailyEditionNumber={daily.editionNumber}
+          onClose={() => setArchiveOpen(false)}
+          onSelectEdition={handleSelectArchiveEdition}
+          onLaunchPractice={handleLaunchPractice}
+        />
+
+        <HowToPlayModal
+          open={howToPlayOpen}
+          onClose={() => setHowToPlayOpen(false)}
+        />
+
+        <StatsModal
+          open={statsOpen}
+          stats={stats}
+          onClose={() => setStatsOpen(false)}
+        />
       </div>
-
-      {/* Overlays & Drawers */}
-      <SummaryModal
-        open={summaryOpen}
-        mode={mode}
-        theme={theme}
-        editionNumber={activeEditionNumber}
-        dateKey={activeDateKey}
-        puzzles={activeEditionPuzzles}
-        results={activeProgress.results}
-        totalScore={activeProgress.totalScore}
-        stats={stats}
-        onClose={() => setSummaryOpen(false)}
-        onInspectRound={handleSelectRound}
-        onAnnounce={announce}
-      />
-
-      <ArchiveDrawer
-        open={archiveOpen}
-        mode={mode}
-        activeEditionNumber={archiveEditionNumber}
-        dailyEditionNumber={daily.editionNumber}
-        onClose={() => setArchiveOpen(false)}
-        onSelectEdition={handleSelectArchiveEdition}
-        onLaunchPractice={handleLaunchPractice}
-      />
-
-      <HowToPlayModal
-        open={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-      />
-
-      <StatsModal
-        open={statsOpen}
-        stats={stats}
-        onClose={() => setStatsOpen(false)}
-      />
     </div>
   );
 }

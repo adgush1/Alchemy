@@ -60,13 +60,13 @@ function ArchivalPurityStamp({
 }) {
   return (
     <div
-      className="relative inline-flex h-[58px] w-[58px] shrink-0 items-center justify-center"
+      className="relative inline-flex h-[54px] w-[54px] shrink-0 items-center justify-center"
       style={{ color: sealColor }}
       aria-hidden="true"
     >
       <svg
-        width="58"
-        height="58"
+        width="54"
+        height="54"
         viewBox="0 0 58 58"
         fill="none"
         className="ui-badge-pop h-full w-full"
@@ -103,7 +103,7 @@ function ArchivalPurityStamp({
         <line x1="3" y1="29" x2="6.5" y2="29" stroke="currentColor" strokeWidth="1.25" />
         <line x1="51.5" y1="29" x2="55" y2="29" stroke="currentColor" strokeWidth="1.25" />
       </svg>
-      <span className="font-mono-num absolute inset-0 flex items-center justify-center text-[19px] font-semibold leading-none text-[var(--cc-ink)]">
+      <span className="font-mono-num absolute inset-0 flex items-center justify-center text-[18px] font-semibold leading-none text-[var(--cc-ink)]">
         {score}
       </span>
     </div>
@@ -128,67 +128,65 @@ export function RevealCard({
   return (
     <section
       aria-label="Specimen reveal analysis"
-      className="ui-stagger-item rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)] p-4 shadow-[var(--cc-shadow-card)] sm:p-5"
+      className="ui-stagger-item mx-auto w-full max-w-2xl rounded-[18px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/86 p-3 shadow-[var(--cc-shadow-card)] backdrop-blur-md sm:px-4 sm:py-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cc-border)] pb-3.5">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
           <ArchivalPurityStamp score={score} sealColor={sealColor} />
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold text-[var(--cc-ink)]">
-              Purity Score
-            </span>
-            <span className="font-mono-num text-xs text-[var(--cc-muted)]">
-              <span className="sr-only">{score} </span>out of 100
-            </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--cc-ink-secondary)]">
+                Purity Score
+                <span className="sr-only"> {score} out of 100</span>
+              </span>
+              <span
+                className={`ui-badge-pop inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${badgeClass}`}
+              >
+                <Icon className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+            </div>
+
+            <p className="mt-1.5 max-w-prose text-[13.5px] leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-sm">
+              {puzzle.labNote}
+            </p>
+            <p className="mt-1 text-[11.5px] text-[var(--cc-ink-secondary)]">
+              Source: {puzzle.source}
+            </p>
           </div>
         </div>
 
-        <span
-          className={`ui-badge-pop inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badgeClass}`}
-        >
-          <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>{label}</span>
-        </span>
-      </div>
-
-      <div className="mt-3.5 space-y-2">
-        <p className="max-w-prose text-[15px] leading-relaxed text-[var(--cc-ink)] [text-wrap:pretty]">
-          {puzzle.labNote}
-        </p>
-        <p className="text-xs text-[var(--cc-muted)]">
-          Source: {puzzle.source}
-        </p>
-      </div>
-
-      <div className="mt-4">
-        {showReportCta ? (
-          <button
-            type="button"
-            onClick={onViewReport}
-            className="ui-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--cc-primary)] px-5 py-2.5 text-[15px] font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
-          >
-            <FileText className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>View Lab Report</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onNext}
-            className="ui-press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--cc-primary)] px-5 py-2.5 text-[15px] font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
-          >
-            {isPractice ? (
-              <>
-                <Shuffle className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Next Random Specimen</span>
-              </>
-            ) : (
-              <>
-                <span>Next Specimen</span>
-                <ArrowRight className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              </>
-            )}
-          </button>
-        )}
+        <div className="shrink-0 sm:self-center">
+          {showReportCta ? (
+            <button
+              type="button"
+              onClick={onViewReport}
+              className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--cc-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--cc-primary-ink)] shadow-sm hover:bg-[var(--cc-primary-hover)] sm:w-auto"
+            >
+              <FileText className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>View Lab Report</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onNext}
+              className="ui-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--cc-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--cc-primary-ink)] shadow-sm hover:bg-[var(--cc-primary-hover)] sm:w-auto"
+            >
+              {isPractice ? (
+                <>
+                  <Shuffle className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Next Specimen</span>
+                </>
+              ) : (
+                <>
+                  <span>Next Specimen</span>
+                  <ArrowRight className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
