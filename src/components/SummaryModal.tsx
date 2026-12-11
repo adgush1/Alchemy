@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Clock, Copy, Download, Flame, X } from 'lucide-react';
 import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
+import { resolvePuzzleVisuals } from '../lib/materialVisuals';
 import { formatShareText, getRankTier } from '../lib/scoring';
 import { downloadLabCard } from '../lib/shareCard';
 import type {
   GameMode,
-  LayerColorToken,
   PlayerStats,
   Puzzle,
   RoundResult,
@@ -26,16 +26,6 @@ export interface SummaryModalProps {
   onInspectRound: (roundIndex: number) => void;
   onAnnounce: (message: string) => void;
 }
-
-const PIGMENT_FILL: Record<LayerColorToken, string> = {
-  ochre: 'var(--cc-pigment-ochre)',
-  cobalt: 'var(--cc-pigment-cobalt)',
-  verdigris: 'var(--cc-pigment-verdigris)',
-  cinnabar: 'var(--cc-pigment-cinnabar)',
-  plum: 'var(--cc-pigment-plum)',
-  amber: 'var(--cc-pigment-amber)',
-  slate: 'var(--cc-pigment-slate)',
-};
 
 function formatDateLabel(dateKey: string, mode: GameMode, editionNumber: number): string {
   if (mode === 'archive') {
@@ -64,11 +54,14 @@ function StackedComparisonBar({
   values,
   puzzle,
   label,
+  theme,
 }: {
   values: number[];
   puzzle: Puzzle;
   label: string;
+  theme: ThemeMode;
 }) {
+  const visuals = resolvePuzzleVisuals(puzzle.ingredients, theme);
   let cursor = 0;
   return (
     <div className="flex items-center gap-2">
@@ -97,7 +90,7 @@ function StackedComparisonBar({
               y={0}
               width={width}
               height={10}
-              fill={PIGMENT_FILL[ing.color]}
+              fill={visuals[idx]?.fill ?? 'var(--cc-primary)'}
               stroke="var(--cc-surface)"
               strokeWidth="0.75"
             />
@@ -307,8 +300,8 @@ export function SummaryModal({
                     </span>
                   </div>
                   <div className="space-y-1">
-                    <StackedComparisonBar values={res.guess} puzzle={puzzle} label="Your" />
-                    <StackedComparisonBar values={res.actual} puzzle={puzzle} label="True" />
+                    <StackedComparisonBar values={res.guess} puzzle={puzzle} label="Your" theme={theme} />
+                    <StackedComparisonBar values={res.actual} puzzle={puzzle} label="True" theme={theme} />
                   </div>
                 </button>
               );

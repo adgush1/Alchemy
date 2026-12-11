@@ -1,6 +1,11 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
-import type { Ingredient, LayerPattern } from '../types/game';
+import type { Ingredient, ThemeMode } from '../types/game';
+import {
+  resolvePuzzleVisuals,
+  type MaterialTextureId,
+  type ResolvedIngredientVisual,
+} from '../lib/materialVisuals';
 import { redistributeLayers } from '../lib/scoring';
 import { playTickSound } from '../lib/audio';
 
@@ -10,6 +15,7 @@ export interface ConcoctVesselProps {
   actual?: number[];
   revealed: boolean;
   locked: boolean[];
+  theme: ThemeMode;
   onChangeGuess: (next: number[]) => void;
   onToggleLock: (index: number) => void;
   onFirstInteract?: () => void;
@@ -252,10 +258,294 @@ function wrapVesselLabel(
   return lines.slice(0, 2);
 }
 
-function getPatternUrl(pattern: LayerPattern, uid: string): string | null {
-  if (pattern === 'solid') return null;
-  return `url(#${uid}-pat-${pattern})`;
+function renderTextureContent(
+  texture: MaterialTextureId,
+  strokeInk: string,
+): { width: number; height: number; content: React.ReactNode; transform?: string } {
+  switch (texture) {
+    case 'crystals':
+      return {
+        width: 14,
+        height: 14,
+        content: (
+          <>
+            <path
+              d="M 5 1.5 L 8 4.5 L 5 7.5 L 2 4.5 Z"
+              fill="none"
+              stroke={strokeInk}
+              strokeWidth="0.9"
+            />
+            <path
+              d="M 11 8 L 13 10 L 11 12 L 9 10 Z"
+              fill={strokeInk}
+              fillOpacity="0.45"
+            />
+          </>
+        ),
+      };
+    case 'cocoa-grain':
+      return {
+        width: 12,
+        height: 12,
+        content: (
+          <>
+            <circle cx="2.5" cy="3" r="0.95" fill={strokeInk} />
+            <circle cx="8.5" cy="2.5" r="0.65" fill={strokeInk} />
+            <circle cx="6" cy="7.5" r="1.05" fill={strokeInk} />
+            <circle cx="10.5" cy="9.5" r="0.7" fill={strokeInk} />
+            <circle cx="2" cy="10" r="0.6" fill={strokeInk} />
+          </>
+        ),
+      };
+    case 'oil-droplets':
+      return {
+        width: 16,
+        height: 16,
+        content: (
+          <>
+            <circle cx="4.5" cy="4.5" r="2.2" fill="none" stroke={strokeInk} strokeWidth="1" />
+            <circle cx="12" cy="10.5" r="1.7" fill={strokeInk} fillOpacity="0.4" />
+            <circle cx="5.5" cy="13" r="1.0" fill={strokeInk} fillOpacity="0.55" />
+            <circle cx="12.5" cy="3.5" r="1.1" fill="none" stroke={strokeInk} strokeWidth="0.9" />
+          </>
+        ),
+      };
+    case 'water-ripples':
+      return {
+        width: 18,
+        height: 10,
+        content: (
+          <path
+            d="M 0 5 Q 4.5 2.5, 9 5 T 18 5"
+            fill="none"
+            stroke={strokeInk}
+            strokeWidth="1.1"
+          />
+        ),
+      };
+    case 'leaf-veins':
+      return {
+        width: 14,
+        height: 14,
+        content: (
+          <>
+            <line x1="7" y1="0" x2="7" y2="14" stroke={strokeInk} strokeWidth="0.9" />
+            <path d="M 7 4 L 12 1 M 7 9 L 2 6 M 7 12 L 12 9" stroke={strokeInk} strokeWidth="0.85" fill="none" />
+          </>
+        ),
+      };
+    case 'sesame-crumb':
+      return {
+        width: 16,
+        height: 14,
+        content: (
+          <>
+            <ellipse cx="4" cy="4" rx="1.6" ry="0.9" transform="rotate(-25 4 4)" fill={strokeInk} />
+            <ellipse cx="12" cy="9.5" rx="1.5" ry="0.85" transform="rotate(20 12 9.5)" fill={strokeInk} />
+            <circle cx="9.5" cy="3.5" r="0.7" fill={strokeInk} fillOpacity="0.7" />
+            <circle cx="3.5" cy="11" r="0.65" fill={strokeInk} fillOpacity="0.6" />
+          </>
+        ),
+      };
+    case 'grill-char':
+      return {
+        width: 10,
+        height: 10,
+        transform: 'rotate(36)',
+        content: (
+          <line x1="0" y1="0" x2="0" y2="10" stroke={strokeInk} strokeWidth="2.1" />
+        ),
+      };
+    case 'brushed-metal':
+      return {
+        width: 22,
+        height: 8,
+        content: (
+          <>
+            <line x1="0" y1="2" x2="14" y2="2" stroke={strokeInk} strokeWidth="0.85" />
+            <line x1="7" y1="6" x2="22" y2="6" stroke={strokeInk} strokeWidth="0.85" />
+          </>
+        ),
+      };
+    case 'rubber-tread':
+      return {
+        width: 12,
+        height: 10,
+        content: (
+          <path
+            d="M 0 7 L 6 2 L 12 7"
+            fill="none"
+            stroke={strokeInk}
+            strokeWidth="1.25"
+            strokeLinecap="round"
+          />
+        ),
+      };
+    case 'brick-bond':
+      return {
+        width: 16,
+        height: 12,
+        content: (
+          <path
+            d="M 0 0 H 16 M 0 6 H 16 M 8 0 V 6 M 0 6 V 12 M 16 6 V 12"
+            fill="none"
+            stroke={strokeInk}
+            strokeWidth="0.85"
+          />
+        ),
+      };
+    case 'cash-guilloche':
+      return {
+        width: 14,
+        height: 14,
+        content: (
+          <path
+            d="M 0 7 Q 3.5 2, 7 7 T 14 7 M 0 7 Q 3.5 12, 7 7 T 14 7"
+            fill="none"
+            stroke={strokeInk}
+            strokeWidth="0.85"
+          />
+        ),
+      };
+    case 'denim-twill':
+      return {
+        width: 6,
+        height: 6,
+        transform: 'rotate(45)',
+        content: (
+          <line x1="0" y1="0" x2="0" y2="6" stroke={strokeInk} strokeWidth="1.35" />
+        ),
+      };
+    case 'wood-grain':
+      return {
+        width: 12,
+        height: 24,
+        content: (
+          <>
+            <path d="M 3 0 Q 5 12, 3 24" fill="none" stroke={strokeInk} strokeWidth="0.95" />
+            <path d="M 9 0 Q 7 12, 9 24" fill="none" stroke={strokeInk} strokeWidth="0.8" />
+          </>
+        ),
+      };
+    case 'spark-grid':
+      return {
+        width: 16,
+        height: 16,
+        content: (
+          <>
+            <path d="M 2 8 H 10 L 14 4" fill="none" stroke={strokeInk} strokeWidth="0.9" />
+            <circle cx="2" cy="8" r="1.1" fill={strokeInk} />
+            <circle cx="14" cy="4" r="1.1" fill={strokeInk} />
+          </>
+        ),
+      };
+    case 'bubble-fizz':
+      return {
+        width: 14,
+        height: 14,
+        content: (
+          <>
+            <circle cx="4" cy="4.5" r="1.8" fill="none" stroke={strokeInk} strokeWidth="0.95" />
+            <circle cx="10.5" cy="10" r="1.3" fill="none" stroke={strokeInk} strokeWidth="0.9" />
+            <circle cx="10.5" cy="3.5" r="0.8" fill={strokeInk} fillOpacity="0.6" />
+          </>
+        ),
+      };
+    case 'cloud-wisp':
+    default:
+      return {
+        width: 20,
+        height: 12,
+        content: (
+          <path
+            d="M 2 7 Q 6 3, 11 6 T 18 5"
+            fill="none"
+            stroke={strokeInk}
+            strokeWidth="1.05"
+            strokeLinecap="round"
+          />
+        ),
+      };
+  }
 }
+
+const MaterialPatternDefs: React.FC<{
+  uid: string;
+  visuals: ResolvedIngredientVisual[];
+}> = ({ uid, visuals }) => (
+  <svg width="0" height="0" className="absolute" aria-hidden="true">
+    <defs>
+      {visuals.map((v, idx) => {
+        const tex = renderTextureContent(v.texture, v.patternInk);
+        return (
+          <React.Fragment key={`mat-def-${idx}`}>
+            <linearGradient
+              id={`${uid}-grad-${idx}`}
+              x1="0%"
+              y1="0%"
+              x2="0%"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor={v.fill} />
+              <stop offset="100%" stopColor={v.fillBottom} />
+            </linearGradient>
+            <pattern
+              id={`${uid}-tex-${idx}`}
+              width={tex.width}
+              height={tex.height}
+              patternUnits="userSpaceOnUse"
+              patternTransform={tex.transform}
+            >
+              {tex.content}
+            </pattern>
+          </React.Fragment>
+        );
+      })}
+    </defs>
+  </svg>
+);
+
+const PigmentDot: React.FC<{
+  visual: ResolvedIngredientVisual;
+  index: number;
+  uid: string;
+  size?: number;
+}> = ({ visual, index, uid, size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 18 18"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    <rect
+      x="0.5"
+      y="0.5"
+      width="17"
+      height="17"
+      rx="5.5"
+      fill={visual.fill}
+    />
+    <rect
+      x="0.5"
+      y="0.5"
+      width="17"
+      height="17"
+      rx="5.5"
+      fill={`url(#${uid}-tex-${index})`}
+    />
+    <rect
+      x="0.5"
+      y="0.5"
+      width="17"
+      height="17"
+      rx="5.5"
+      fill="none"
+      stroke="var(--cc-ink)"
+      strokeOpacity="0.2"
+    />
+  </svg>
+);
 
 function getDeltaStyle(diff: number): {
   label: string;
@@ -299,110 +589,7 @@ function getDeltaStyle(diff: number): {
   };
 }
 
-const SwatchPatternDefs: React.FC<{ uid: string }> = ({ uid }) => (
-  <svg width="0" height="0" className="absolute" aria-hidden="true">
-    <defs>
-      <pattern
-        id={`${uid}-sw-dots`}
-        width="7"
-        height="7"
-        patternUnits="userSpaceOnUse"
-      >
-        <circle
-          cx="3"
-          cy="3"
-          r="1.2"
-          fill="currentColor"
-          fillOpacity="0.28"
-          style={{ color: 'var(--cc-ink)' }}
-        />
-      </pattern>
-      <pattern
-        id={`${uid}-sw-stripes`}
-        width="6"
-        height="6"
-        patternUnits="userSpaceOnUse"
-        patternTransform="rotate(42)"
-      >
-        <line
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="6"
-          stroke="white"
-          strokeWidth="1.4"
-          strokeOpacity="0.3"
-        />
-      </pattern>
-      <pattern
-        id={`${uid}-sw-stipple`}
-        width="6"
-        height="6"
-        patternUnits="userSpaceOnUse"
-      >
-        <circle cx="1.5" cy="1.5" r="0.85" fill="white" fillOpacity="0.35" />
-        <circle cx="4.5" cy="4.5" r="0.85" fill="white" fillOpacity="0.28" />
-      </pattern>
-      <pattern
-        id={`${uid}-sw-crosshatch`}
-        width="7"
-        height="7"
-        patternUnits="userSpaceOnUse"
-      >
-        <path
-          d="M 0 7 L 7 0 M 0 0 L 7 7"
-          stroke="white"
-          strokeWidth="1"
-          strokeOpacity="0.25"
-        />
-      </pattern>
-    </defs>
-  </svg>
-);
-
-const PigmentDot: React.FC<{
-  color: Ingredient['color'];
-  pattern: LayerPattern;
-  uid: string;
-  size?: number;
-}> = ({ color, pattern, uid, size = 18 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 18 18"
-    aria-hidden="true"
-    className="shrink-0"
-  >
-    <rect
-      x="0.5"
-      y="0.5"
-      width="17"
-      height="17"
-      rx="5.5"
-      fill={`var(--cc-pigment-${color})`}
-    />
-    {pattern !== 'solid' && (
-      <rect
-        x="0.5"
-        y="0.5"
-        width="17"
-        height="17"
-        rx="5.5"
-        fill={`url(#${uid}-sw-${pattern})`}
-      />
-    )}
-    <rect
-      x="0.5"
-      y="0.5"
-      width="17"
-      height="17"
-      rx="5.5"
-      fill="none"
-      stroke="var(--cc-ink)"
-      strokeOpacity="0.16"
-    />
-  </svg>
-);
+// MaterialPatternDefs & PigmentDot defined above
 
 const VesselBenchShadow: React.FC<{
   x: number;
@@ -485,6 +672,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   actual,
   revealed,
   locked,
+  theme,
   onChangeGuess,
   onToggleLock,
   onFirstInteract,
@@ -496,6 +684,10 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const rawId = useId();
   const uid = useMemo(() => rawId.replace(/:/g, ''), [rawId]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const visuals = useMemo(
+    () => resolvePuzzleVisuals(ingredients, theme),
+    [ingredients, theme],
+  );
 
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return true;
@@ -991,7 +1183,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
   return (
     <div className="relative mx-auto w-full max-w-[760px]">
-      <SwatchPatternDefs uid={uid} />
+      <MaterialPatternDefs uid={uid} visuals={visuals} />
 
       {/* Centered floating SVG + overlay stage (no outer card or drafting mat box) */}
       <div
@@ -1089,76 +1281,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               <stop offset="94%" stopColor="white" stopOpacity="0.18" />
               <stop offset="100%" stopColor="white" stopOpacity="0" />
             </linearGradient>
-
-            <pattern
-              id={`${uid}-pat-dots`}
-              width="10"
-              height="10"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle
-                cx="4"
-                cy="4"
-                r="1.4"
-                fill="currentColor"
-                fillOpacity="0.22"
-                style={{ color: 'var(--cc-ink)' }}
-              />
-            </pattern>
-
-            <pattern
-              id={`${uid}-pat-stripes`}
-              width="8"
-              height="8"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(42)"
-            >
-              <line
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="8"
-                stroke="white"
-                strokeWidth="1.5"
-                strokeOpacity="0.24"
-              />
-            </pattern>
-
-            <pattern
-              id={`${uid}-pat-stipple`}
-              width="8"
-              height="8"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle
-                cx="2"
-                cy="2"
-                r="0.9"
-                fill="white"
-                fillOpacity="0.3"
-              />
-              <circle
-                cx="6"
-                cy="6"
-                r="0.9"
-                fill="white"
-                fillOpacity="0.24"
-              />
-            </pattern>
-
-            <pattern
-              id={`${uid}-pat-crosshatch`}
-              width="9"
-              height="9"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d="M 0 9 L 9 0 M 0 0 L 9 9"
-                stroke="white"
-                strokeWidth="1"
-                strokeOpacity="0.2"
-              />
-            </pattern>
           </defs>
 
           {/* DESKTOP ARCHITECTURAL LEADER LINES (Left & Right) */}
@@ -1206,7 +1328,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       fill={
                         isActive
                           ? 'var(--cc-copper)'
-                          : `var(--cc-pigment-${layer.ing.color})`
+                          : (visuals[i]?.fill ?? 'var(--cc-border-strong)')
                       }
                       stroke="var(--cc-canvas)"
                       strokeWidth="1"
@@ -1276,7 +1398,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         fill={
                           isActive
                             ? 'var(--cc-copper)'
-                            : `var(--cc-pigment-${ing.color})`
+                            : (visuals[i]?.fill ?? 'var(--cc-border-strong)')
                         }
                         stroke="var(--cc-canvas)"
                         strokeWidth="1"
@@ -1364,7 +1486,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             {/* Clipped liquid layers */}
             <g clipPath={`url(#${uid}-clip-your)`}>
               {yourLayers.map((layer, i) => {
-                const patUrl = getPatternUrl(layer.ing.pattern, uid);
                 const isDimmed =
                   hoveredIndex !== null && hoveredIndex !== i;
                 const isFocused = hoveredIndex === i;
@@ -1383,15 +1504,13 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   >
                     <path
                       d={layer.path}
-                      fill={`var(--cc-pigment-${layer.ing.color})`}
+                      fill={`url(#${uid}-grad-${i})`}
                     />
-                    {patUrl && (
-                      <path
-                        d={layer.path}
-                        fill={patUrl}
-                        pointerEvents="none"
-                      />
-                    )}
+                    <path
+                      d={layer.path}
+                      fill={`url(#${uid}-tex-${i})`}
+                      pointerEvents="none"
+                    />
                     {isFocused && (
                       <path
                         d={layer.path}
@@ -1565,7 +1684,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               })}
 
             {/* Interior anti-collision labels */}
-            {yourLayers.map((layer) => {
+            {yourLayers.map((layer, i) => {
               const showLabel = layer.pct >= 11;
               const allowTwoLines = layer.pct >= 20;
               const maxChars = isDesktop
@@ -1580,7 +1699,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 allowTwoLines,
                 maxChars,
               );
-              const inkVar = `var(--cc-pigment-${layer.ing.color}-ink)`;
+              const inkColor = visuals[i]?.ink ?? 'var(--cc-ink)';
               const topY =
                 lines.length === 2 ? layer.midY - 10 : layer.midY - 3;
               const pctY =
@@ -1604,7 +1723,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       textAnchor="middle"
                       fontSize="10.5"
                       fontWeight="600"
-                      fill={inkVar}
+                      fill={inkColor}
                     >
                       {line}
                     </text>
@@ -1616,7 +1735,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     className="font-mono-num"
                     fontSize="12"
                     fontWeight="600"
-                    fill={inkVar}
+                    fill={inkColor}
                   >
                     {layer.pct}%
                   </text>
@@ -1743,7 +1862,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
               <g clipPath={`url(#${uid}-clip-true)`}>
                 {trueLayers.map((layer, i) => {
-                  const patUrl = getPatternUrl(layer.ing.pattern, uid);
                   const isDimmed =
                     hoveredIndex !== null && hoveredIndex !== i;
                   const isFocused = hoveredIndex === i;
@@ -1762,15 +1880,13 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     >
                       <path
                         d={layer.path}
-                        fill={`var(--cc-pigment-${layer.ing.color})`}
+                        fill={`url(#${uid}-grad-${i})`}
                       />
-                      {patUrl && (
-                        <path
-                          d={layer.path}
-                          fill={patUrl}
-                          pointerEvents="none"
-                        />
-                      )}
+                      <path
+                        d={layer.path}
+                        fill={`url(#${uid}-tex-${i})`}
+                        pointerEvents="none"
+                      />
                       {isFocused && (
                         <path
                           d={layer.path}
@@ -1824,7 +1940,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               </g>
 
               {/* Anti-collision interior labels */}
-              {trueLayers.map((layer) => {
+              {trueLayers.map((layer, i) => {
                 const showLabel = layer.pct >= 11 && revealProgress > 0.72;
                 const allowTwoLines = layer.pct >= 20;
                 const lines = wrapVesselLabel(
@@ -1832,7 +1948,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   allowTwoLines,
                   isDesktop ? 16 : 13,
                 );
-                const inkVar = `var(--cc-pigment-${layer.ing.color}-ink)`;
+                const inkColor = visuals[i]?.ink ?? 'var(--cc-ink)';
                 const topY =
                   lines.length === 2 ? layer.midY - 10 : layer.midY - 3;
                 const pctY =
@@ -1856,7 +1972,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         textAnchor="middle"
                         fontSize="10.5"
                         fontWeight="600"
-                        fill={inkVar}
+                        fill={inkColor}
                       >
                         {line}
                       </text>
@@ -1868,7 +1984,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       className="font-mono-num"
                       fontSize="12"
                       fontWeight="600"
-                      fill={inkVar}
+                      fill={inkColor}
                     >
                       {layer.pct}%
                     </text>
@@ -1946,25 +2062,25 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       ? 'none'
                       : 'top var(--ui-dur-fast) var(--ui-ease-out), border-color var(--ui-dur-fast) var(--ui-ease-out), background-color var(--ui-dur-fast) var(--ui-ease-out)',
                   }}
-                  className="pointer-events-auto absolute flex items-center gap-2 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
+                  className="pointer-events-auto absolute flex items-center gap-1.5 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
                 >
                   <PigmentDot
-                    color={ing.color}
-                    pattern={ing.pattern}
+                    visual={visuals[i]}
+                    index={i}
                     uid={uid}
                     size={16}
                   />
 
                   <div className="min-w-0 flex-1">
                     <div
-                      className="line-clamp-2 text-[12px] font-semibold leading-[1.15]"
+                      className="line-clamp-2 text-[11.5px] font-semibold leading-[1.15]"
                       style={{ color: 'var(--cc-ink)' }}
                     >
                       {ing.name}
                     </div>
                     <p
                       title={ing.descriptor}
-                      className="mt-0.5 line-clamp-2 text-[10.5px] leading-[1.2]"
+                      className="mt-0.5 line-clamp-2 text-[10px] leading-[1.2]"
                       style={{ color: 'var(--cc-ink-secondary)' }}
                     >
                       {ing.descriptor}
@@ -1972,9 +2088,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   </div>
 
                   {!revealed && (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                       <span
-                        className="font-mono-num min-w-[2.4rem] text-right text-[13.5px] font-semibold transition-[color] duration-150"
+                        className="font-mono-num min-w-[2.15rem] text-right text-[13px] font-semibold transition-[color] duration-150"
                         style={{
                           color: isTouchedByDivider
                             ? 'var(--cc-copper)'
@@ -2003,7 +2119,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                               ? `Unlock ${ing.name}`
                               : `Lock ${ing.name} proportion`
                         }
-                        className="ui-press hit-target-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="ui-press hit-target-44 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
                         style={{
                           backgroundColor: isLocked
                             ? 'var(--cc-copper-soft)'
@@ -2352,8 +2468,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <PigmentDot
-                    color={ing.color}
-                    pattern={ing.pattern}
+                    visual={visuals[i]}
+                    index={i}
                     uid={uid}
                     size={16}
                   />

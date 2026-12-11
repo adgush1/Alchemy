@@ -1,12 +1,12 @@
 import type {
   Ingredient,
-  LayerColorToken,
   LayerPattern,
   Puzzle,
   RankTier,
   RoundResult,
   ThemeMode,
 } from '../types/game';
+import { resolvePuzzleVisuals } from './materialVisuals';
 import { getScoreTone } from './scoring';
 
 export interface LabCardParams {
@@ -96,16 +96,6 @@ const DARK_PALETTE: CardPalette = {
   danger: '#D96857',
   dangerBg: '#3B201D',
   patternOverlay: 'rgba(255, 255, 255, 0.18)',
-};
-
-const PIGMENT_HEX: Record<LayerColorToken, string> = {
-  ochre: '#D49B42',
-  cobalt: '#3B69B8',
-  verdigris: '#359686',
-  cinnabar: '#C65236',
-  plum: '#8B5591',
-  amber: '#CD7E32',
-  slate: '#6E7D8B',
 };
 
 const LOGICAL_WIDTH = 1200;
@@ -235,7 +225,9 @@ function drawMiniVessel(
   values: number[],
   ingredients: Ingredient[],
   palette: CardPalette,
+  theme: ThemeMode,
 ): number[] {
+  const visuals = resolvePuzzleVisuals(ingredients, theme);
   const boundaryYs: number[] = [];
 
   // Glass interior background
@@ -253,7 +245,7 @@ function drawMiniVessel(
     const pct = Math.max(0, values[i] ?? 0);
     const layerH = (pct / 100) * h;
     const ing = ingredients[i];
-    const fillHex = PIGMENT_HEX[ing.color] ?? PIGMENT_HEX.slate;
+    const fillHex = visuals[i]?.fill ?? '#4E5B69';
 
     if (layerH > 0) {
       ctx.fillStyle = fillHex;
@@ -530,6 +522,7 @@ export async function generateLabCardBlob(
         result.guess,
         puzzle.ingredients,
         palette,
+        resolvedTheme,
       );
       const trueBounds = drawMiniVessel(
         ctx,
@@ -540,6 +533,7 @@ export async function generateLabCardBlob(
         result.actual,
         puzzle.ingredients,
         palette,
+        resolvedTheme,
       );
 
       // Dashed comparison bridge lines between Your & True boundaries

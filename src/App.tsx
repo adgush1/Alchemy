@@ -513,6 +513,7 @@ export function App() {
                     actual={currentActual}
                     revealed={isRevealed}
                     locked={currentLocked}
+                    theme={theme}
                     onChangeGuess={handleChangeGuess}
                     onToggleLock={handleToggleLock}
                     onFirstInteract={handleFirstInteract}
