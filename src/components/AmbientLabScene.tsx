@@ -279,13 +279,13 @@ export function AmbientLabScene({
             grad.addColorStop(1, 'rgba(218, 138, 72, 0)');
           }
         } else if (beam.tint === 'primary') {
-          grad.addColorStop(0, `rgba(255, 248, 226, ${(alpha * 1.35).toFixed(4)})`);
-          grad.addColorStop(0.55, `rgba(246, 226, 176, ${(alpha * 0.65).toFixed(4)})`);
-          grad.addColorStop(1, 'rgba(246, 226, 176, 0)');
+          grad.addColorStop(0, `rgba(218, 152, 54, ${(alpha * 2.15).toFixed(4)})`);
+          grad.addColorStop(0.52, `rgba(206, 138, 48, ${(alpha * 1.05).toFixed(4)})`);
+          grad.addColorStop(1, 'rgba(206, 138, 48, 0)');
         } else {
-          grad.addColorStop(0, `rgba(242, 206, 138, ${(alpha * 1.1).toFixed(4)})`);
-          grad.addColorStop(0.55, `rgba(235, 198, 132, ${(alpha * 0.48).toFixed(4)})`);
-          grad.addColorStop(1, 'rgba(235, 198, 132, 0)');
+          grad.addColorStop(0, `rgba(42, 138, 132, ${(alpha * 1.75).toFixed(4)})`);
+          grad.addColorStop(0.52, `rgba(52, 146, 138, ${(alpha * 0.85).toFixed(4)})`);
+          grad.addColorStop(1, 'rgba(52, 146, 138, 0)');
         }
 
         ctx.save();
@@ -336,16 +336,16 @@ export function AmbientLabScene({
           );
           horizGrad.addColorStop(1, 'rgba(92, 225, 230, 0)');
         } else {
-          horizGrad.addColorStop(0, 'rgba(234, 184, 96, 0)');
+          horizGrad.addColorStop(0, 'rgba(42, 138, 132, 0)');
           horizGrad.addColorStop(
-            0.48,
-            `rgba(246, 206, 122, ${(0.22 * fade).toFixed(4)})`
+            0.46,
+            `rgba(42, 138, 132, ${(0.26 * fade).toFixed(4)})`
           );
           horizGrad.addColorStop(
             0.54,
-            `rgba(255, 248, 228, ${(0.24 * fade).toFixed(4)})`
+            `rgba(206, 122, 52, ${(0.24 * fade).toFixed(4)})`
           );
-          horizGrad.addColorStop(1, 'rgba(234, 184, 96, 0)');
+          horizGrad.addColorStop(1, 'rgba(206, 122, 52, 0)');
         }
 
         ctx.fillStyle = horizGrad;
@@ -368,9 +368,9 @@ export function AmbientLabScene({
         } else {
           radialGrad.addColorStop(
             0,
-            `rgba(255, 246, 214, ${(0.28 * fade).toFixed(4)})`
+            `rgba(218, 152, 58, ${(0.32 * fade).toFixed(4)})`
           );
-          radialGrad.addColorStop(1, 'rgba(246, 206, 122, 0)');
+          radialGrad.addColorStop(1, 'rgba(42, 138, 132, 0)');
         }
 
         ctx.fillStyle = radialGrad;
@@ -401,25 +401,27 @@ export function AmbientLabScene({
 
         const shimmer =
           0.78 + 0.22 * Math.sin(timeSec * 1.9 + p.phase * 1.7);
+        const themeAlphaBoost = isDark ? 1 : 1.38;
         const alpha = Math.min(
-          0.92,
-          p.alpha * shimmer * (1 + boostMix * 0.42 + waveBoost * 0.85)
+          0.94,
+          p.alpha * shimmer * themeAlphaBoost * (1 + boostMix * 0.42 + waveBoost * 0.85)
         );
-        const r = p.radius * (1 + boostMix * 0.14 + waveBoost * 0.35);
+        const r =
+          p.radius * (isDark ? 1 : 1.1) * (1 + boostMix * 0.14 + waveBoost * 0.35);
 
         if (p.kind === 'bubble') {
           const strokeColor = isDark
             ? `rgba(146, 234, 240, ${(alpha * 0.78).toFixed(3)})`
-            : `rgba(196, 152, 78, ${(alpha * 0.68).toFixed(3)})`;
+            : `rgba(38, 120, 114, ${(alpha * 0.88).toFixed(3)})`;
           const fillColor = isDark
             ? `rgba(92, 225, 230, ${(alpha * 0.14).toFixed(3)})`
-            : `rgba(255, 250, 234, ${(alpha * 0.28).toFixed(3)})`;
+            : `rgba(255, 252, 242, ${(alpha * 0.42).toFixed(3)})`;
 
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
           ctx.fillStyle = fillColor;
           ctx.fill();
-          ctx.lineWidth = 0.85;
+          ctx.lineWidth = isDark ? 0.85 : 1.15;
           ctx.strokeStyle = strokeColor;
           ctx.stroke();
 
@@ -427,7 +429,7 @@ export function AmbientLabScene({
           ctx.arc(p.x - r * 0.3, p.y - r * 0.3, Math.max(0.55, r * 0.24), 0, Math.PI * 2);
           ctx.fillStyle = isDark
             ? `rgba(235, 252, 255, ${(alpha * 0.8).toFixed(3)})`
-            : `rgba(255, 255, 250, ${(alpha * 0.9).toFixed(3)})`;
+            : `rgba(255, 255, 252, ${(alpha * 0.95).toFixed(3)})`;
           ctx.fill();
         } else {
           const glowRadius = r * (p.kind === 'ember' ? 3.4 : 2.8);
@@ -457,19 +459,19 @@ export function AmbientLabScene({
               glow.addColorStop(1, 'rgba(92, 225, 230, 0)');
             }
           } else if (p.kind === 'ember') {
-            glow.addColorStop(0, `rgba(218, 144, 58, ${alpha.toFixed(3)})`);
+            glow.addColorStop(0, `rgba(198, 98, 36, ${alpha.toFixed(3)})`);
             glow.addColorStop(
               0.45,
-              `rgba(224, 172, 92, ${(alpha * 0.34).toFixed(3)})`
+              `rgba(212, 134, 52, ${(alpha * 0.42).toFixed(3)})`
             );
-            glow.addColorStop(1, 'rgba(224, 172, 92, 0)');
+            glow.addColorStop(1, 'rgba(212, 134, 52, 0)');
           } else {
-            glow.addColorStop(0, `rgba(255, 244, 206, ${(alpha * 1.1).toFixed(3)})`);
+            glow.addColorStop(0, `rgba(38, 128, 122, ${(alpha * 0.95).toFixed(3)})`);
             glow.addColorStop(
               0.45,
-              `rgba(218, 178, 102, ${(alpha * 0.36).toFixed(3)})`
+              `rgba(62, 148, 138, ${(alpha * 0.38).toFixed(3)})`
             );
-            glow.addColorStop(1, 'rgba(218, 178, 102, 0)');
+            glow.addColorStop(1, 'rgba(62, 148, 138, 0)');
           }
 
           ctx.beginPath();
@@ -483,7 +485,9 @@ export function AmbientLabScene({
             ? p.kind === 'ember'
               ? `rgba(255, 222, 168, ${alpha.toFixed(3)})`
               : `rgba(220, 252, 255, ${alpha.toFixed(3)})`
-            : `rgba(255, 251, 236, ${Math.min(0.95, alpha * 1.15).toFixed(3)})`;
+            : p.kind === 'ember'
+              ? `rgba(176, 78, 24, ${Math.min(0.95, alpha * 1.1).toFixed(3)})`
+              : `rgba(24, 102, 98, ${Math.min(0.95, alpha * 1.05).toFixed(3)})`;
           ctx.fill();
         }
       }
@@ -614,8 +618,9 @@ export function AmbientLabScene({
           opacity: isDark ? 0 : 1,
           transition: 'opacity 480ms var(--ui-ease-out)',
           backgroundImage: [
-            'radial-gradient(ellipse 72% 52% at 24% 12%, rgba(255, 250, 236, 0.72) 0%, transparent 68%)',
-            'linear-gradient(180deg, #f8f3e8 0%, #f1e8d6 44%, #eae1cd 61.5%, #e5dac2 62.5%, #e8decb 78%, #dfd2ba 100%)',
+            'radial-gradient(ellipse 72% 52% at 24% 12%, rgba(232, 176, 86, 0.16) 0%, transparent 66%)',
+            'radial-gradient(ellipse 56% 44% at 78% 20%, rgba(44, 138, 132, 0.11) 0%, transparent 66%)',
+            'linear-gradient(180deg, #f7f1e3 0%, #efe5d1 44%, #e7dcc4 61.5%, #e1d4b8 62.5%, #e4d8c0 78%, #d9c9ac 100%)',
           ].join(', '),
         }}
       />
@@ -642,7 +647,7 @@ export function AmbientLabScene({
           height: '1px',
           background: isDark
             ? 'linear-gradient(90deg, transparent 4%, rgba(92, 225, 230, 0.22) 28%, rgba(92, 225, 230, 0.3) 50%, rgba(232, 162, 92, 0.16) 74%, transparent 96%)'
-            : 'linear-gradient(90deg, transparent 4%, rgba(124, 134, 108, 0.18) 28%, rgba(154, 138, 102, 0.24) 50%, rgba(124, 134, 108, 0.16) 74%, transparent 96%)',
+            : 'linear-gradient(90deg, transparent 4%, rgba(42, 128, 122, 0.28) 28%, rgba(182, 114, 48, 0.38) 50%, rgba(42, 128, 122, 0.26) 74%, transparent 96%)',
           transition: 'background 480ms var(--ui-ease-out)',
         }}
       />
@@ -653,17 +658,17 @@ export function AmbientLabScene({
           height: '10%',
           background: isDark
             ? 'linear-gradient(180deg, transparent 0%, rgba(18, 46, 62, 0.24) 50%, transparent 100%)'
-            : 'linear-gradient(180deg, transparent 0%, rgba(206, 204, 180, 0.24) 50%, transparent 100%)',
+            : 'linear-gradient(180deg, transparent 0%, rgba(182, 168, 138, 0.34) 50%, transparent 100%)',
         }}
       />
 
-      {/* Layer 2: Twinkling Observatory Stars (Dark Mode upper conservatory sky) */}
+      {/* Layer 2: Twinkling Observatory Stars (Dark) & Sunlit Conservatory Glints (Light) */}
       <svg
         viewBox="0 0 1440 320"
         preserveAspectRatio="xMidYMin slice"
         className="absolute inset-x-0 top-0 w-full h-[38vh]"
         style={{
-          opacity: isDark ? 0.9 : 0,
+          opacity: isDark ? 0.9 : 0.62,
           transition: 'opacity 480ms var(--ui-ease-out)',
         }}
       >
@@ -672,8 +677,16 @@ export function AmbientLabScene({
             key={index}
             cx={star.cx}
             cy={star.cy}
-            r={star.r}
-            fill={star.tint === 'cyan' ? '#9beff3' : '#f4ecd8'}
+            r={isDark ? star.r : star.r * 1.15}
+            fill={
+              isDark
+                ? star.tint === 'cyan'
+                  ? '#9beff3'
+                  : '#f4ecd8'
+                : star.tint === 'cyan'
+                  ? '#2b8680'
+                  : '#c67834'
+            }
             className="cc-twinkle"
             style={
               {
@@ -697,8 +710,8 @@ export function AmbientLabScene({
         preserveAspectRatio="xMidYMax slice"
         className="absolute inset-x-0 bottom-0 w-full h-[53vh] min-h-[300px] overflow-visible"
         style={{
-          opacity: isDark ? 0.22 : 0.14,
-          color: isDark ? '#7fdce2' : '#4a4334',
+          opacity: isDark ? 0.22 : 0.27,
+          color: isDark ? '#7fdce2' : '#3a3426',
           transition: 'opacity 480ms var(--ui-ease-out), color 480ms var(--ui-ease-out)',
         }}
       >
@@ -929,7 +942,13 @@ export function AmbientLabScene({
       <div
         className="hidden md:flex flex-col justify-between items-end absolute right-3 lg:right-5 top-[128px] bottom-[36px] w-12"
         style={{
-          opacity: dragActive ? 0.56 : 0.36,
+          opacity: isDark
+            ? dragActive
+              ? 0.56
+              : 0.36
+            : dragActive
+              ? 0.66
+              : 0.46,
           color: isDark ? 'var(--cc-muted)' : 'var(--cc-ink-secondary)',
           transition: 'opacity 240ms var(--ui-ease-out)',
         }}

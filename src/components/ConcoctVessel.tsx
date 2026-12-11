@@ -636,22 +636,21 @@ function getDeltaStyle(diff: number): {
 
 const LiquidSurfaceSlosh: React.FC<{
   uid: string;
-  layer: 'back' | 'front';
   vesselX: number;
   surfaceY: number;
   visual: ResolvedIngredientVisual;
   dimmed: boolean;
   prefersReducedMotion: boolean;
-}> = ({ uid, layer, vesselX, surfaceY, visual, dimmed, prefersReducedMotion }) => {
-  const isBack = layer === 'back';
-  const wave = isBack
-    ? buildSurfaceWavePaths(vesselX, 144, 3, surfaceY - 0.5, 4.4, surfaceY + 4.2)
-    : buildSurfaceWavePaths(vesselX - 180, 180, 3, surfaceY + 0.1, 5.0, surfaceY + 3.8);
-  const animClass = prefersReducedMotion
-    ? undefined
-    : isBack
-      ? `cc-slosh-back-${uid}`
-      : `cc-slosh-front-${uid}`;
+}> = ({ uid, vesselX, surfaceY, visual, dimmed, prefersReducedMotion }) => {
+  const wave = buildSurfaceWavePaths(
+    vesselX - 180,
+    180,
+    3,
+    surfaceY + 0.1,
+    5.0,
+    surfaceY + 3.8,
+  );
+  const animClass = prefersReducedMotion ? undefined : `cc-slosh-front-${uid}`;
 
   return (
     <g
@@ -665,36 +664,21 @@ const LiquidSurfaceSlosh: React.FC<{
       }}
     >
       <g className={animClass}>
-        {isBack ? (
-          <>
-            <path d={wave.fill} fill={visual.fill} fillOpacity={0.42} />
-            <path
-              d={wave.curve}
-              fill="none"
-              stroke={visual.fillBottom}
-              strokeOpacity={0.28}
-              strokeWidth="0.9"
-            />
-          </>
-        ) : (
-          <>
-            <path d={wave.fill} fill={visual.fill} />
-            <path
-              d={wave.curve}
-              fill="none"
-              stroke="white"
-              strokeOpacity={0.5}
-              strokeWidth="1.2"
-            />
-            <path
-              d={wave.curve}
-              fill="none"
-              stroke={visual.fillBottom}
-              strokeOpacity={0.2}
-              strokeWidth="0.7"
-            />
-          </>
-        )}
+        <path d={wave.fill} fill={visual.fill} />
+        <path
+          d={wave.curve}
+          fill="none"
+          stroke="white"
+          strokeOpacity={0.5}
+          strokeWidth="1.2"
+        />
+        <path
+          d={wave.curve}
+          fill="none"
+          stroke={visual.fillBottom}
+          strokeOpacity={0.2}
+          strokeWidth="0.7"
+        />
       </g>
     </g>
   );
@@ -1359,20 +1343,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   transform: translateX(180px);
                 }
               }
-              @keyframes cc-slosh-back-${uid} {
-                0% {
-                  transform: translateX(0px);
-                }
-                100% {
-                  transform: translateX(-144px);
-                }
-              }
               .cc-slosh-front-${uid} {
                 animation: cc-slosh-front-${uid} 4.8s linear infinite;
-                will-change: transform;
-              }
-              .cc-slosh-back-${uid} {
-                animation: cc-slosh-back-${uid} 6.6s linear infinite;
                 will-change: transform;
               }
               @media (prefers-reduced-motion: reduce) {
@@ -1380,8 +1352,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   display: none;
                   animation: none;
                 }
-                .cc-slosh-front-${uid},
-                .cc-slosh-back-${uid} {
+                .cc-slosh-front-${uid} {
                   animation: none;
                 }
               }
@@ -1639,25 +1610,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
             {/* Clipped liquid layers */}
             <g clipPath={`url(#${uid}-clip-your)`}>
-              {firstVisibleYourIdx !== -1 &&
-                yourLayers[firstVisibleYourIdx] &&
-                yourLayers[firstVisibleYourIdx].yBot -
-                  yourLayers[firstVisibleYourIdx].yTop >=
-                  10 &&
-                visuals[firstVisibleYourIdx] && (
-                  <LiquidSurfaceSlosh
-                    uid={uid}
-                    layer="back"
-                    vesselX={yourVesselX}
-                    surfaceY={yourLayers[firstVisibleYourIdx].yTop}
-                    visual={visuals[firstVisibleYourIdx]}
-                    dimmed={
-                      hoveredIndex !== null &&
-                      hoveredIndex !== firstVisibleYourIdx
-                    }
-                    prefersReducedMotion={prefersReducedMotion}
-                  />
-                )}
               {yourLayers.map((layer, i) => {
                 const isDimmed =
                   hoveredIndex !== null && hoveredIndex !== i;
@@ -1708,7 +1660,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 visuals[firstVisibleYourIdx] && (
                   <LiquidSurfaceSlosh
                     uid={uid}
-                    layer="front"
                     vesselX={yourVesselX}
                     surfaceY={yourLayers[firstVisibleYourIdx].yTop}
                     visual={visuals[firstVisibleYourIdx]}
@@ -2055,25 +2006,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               />
 
               <g clipPath={`url(#${uid}-clip-true)`}>
-                {firstVisibleTrueIdx !== -1 &&
-                  trueLayers[firstVisibleTrueIdx] &&
-                  trueLayers[firstVisibleTrueIdx].yBot -
-                    trueLayers[firstVisibleTrueIdx].yTop >=
-                    10 &&
-                  visuals[firstVisibleTrueIdx] && (
-                    <LiquidSurfaceSlosh
-                      uid={uid}
-                      layer="back"
-                      vesselX={geo.rightVesselX}
-                      surfaceY={trueLayers[firstVisibleTrueIdx].yTop}
-                      visual={visuals[firstVisibleTrueIdx]}
-                      dimmed={
-                        hoveredIndex !== null &&
-                        hoveredIndex !== firstVisibleTrueIdx
-                      }
-                      prefersReducedMotion={prefersReducedMotion}
-                    />
-                  )}
                 {trueLayers.map((layer, i) => {
                   const isDimmed =
                     hoveredIndex !== null && hoveredIndex !== i;
@@ -2124,7 +2056,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   visuals[firstVisibleTrueIdx] && (
                     <LiquidSurfaceSlosh
                       uid={uid}
-                      layer="front"
                       vesselX={geo.rightVesselX}
                       surfaceY={trueLayers[firstVisibleTrueIdx].yTop}
                       visual={visuals[firstVisibleTrueIdx]}

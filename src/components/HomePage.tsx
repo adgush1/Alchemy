@@ -85,10 +85,37 @@ const MICRO_BUBBLES = [
   { cx: 154, cy: 124, r: 2.0, dur: '4.2s', delay: '-2.9s' },
 ] as const;
 
+function buildSurfaceWavePaths(
+  xStart: number,
+  period: number,
+  periods: number,
+  centerY: number,
+  ctrlAmp: number,
+  bottomY: number,
+): { curve: string; fill: string } {
+  const half = period / 2;
+  const qx = xStart + period / 4;
+  const segments = [
+    `M ${xStart} ${centerY}`,
+    `Q ${qx} ${centerY - ctrlAmp}, ${xStart + half} ${centerY}`,
+  ];
+  for (let k = 2; k <= periods * 2; k += 1) {
+    segments.push(`T ${xStart + k * half} ${centerY}`);
+  }
+  const curve = segments.join(' ');
+  const xEnd = xStart + periods * period;
+  return {
+    curve,
+    fill: `${curve} L ${xEnd} ${bottomY} L ${xStart} ${bottomY} Z`,
+  };
+}
+
 function HeroDisplayVessel() {
   const uid = useId().replace(/:/g, '');
   const clipId = `${uid}-flask-clip`;
   const sheenId = `${uid}-glass-sheen`;
+
+  const frontWave = buildSurfaceWavePaths(76 - 140, 140, 3, 64.5, 8.4, 76);
 
   return (
     <div className="relative flex flex-col items-center">
@@ -99,6 +126,25 @@ function HeroDisplayVessel() {
         aria-label="Graduated apothecary vessel holding four botanical liquid layers at 56%, 19%, 13%, and 12%"
       >
         <defs>
+          <style>{`
+            @keyframes cc-hero-slosh-${uid} {
+              0% {
+                transform: translateX(0px);
+              }
+              100% {
+                transform: translateX(140px);
+              }
+            }
+            .cc-hero-slosh-${uid} {
+              animation: cc-hero-slosh-${uid} 3.8s linear infinite;
+              will-change: transform;
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .cc-hero-slosh-${uid} {
+                animation: none;
+              }
+            }
+          `}</style>
           <clipPath id={clipId}>
             <rect x="76" y="54" width="128" height="276" rx="18" />
           </clipPath>
@@ -153,23 +199,45 @@ function HeroDisplayVessel() {
             <g key={band.id}>
               <rect
                 x="70"
-                y={band.yTop}
+                y={idx === 0 ? band.yTop + 7 : band.yTop}
                 width="140"
-                height={band.height + 10}
+                height={idx === 0 ? band.height + 3 : band.height + 10}
                 fill={band.fill}
               />
-              {/* Slow-breathing meniscus crest */}
-              <path
-                d={`M 60 ${band.yTop} Q 95 ${band.yTop - 5}, 130 ${band.yTop} T 200 ${band.yTop} T 270 ${band.yTop} L 270 ${band.yTop + 14} L 60 ${band.yTop + 14} Z`}
-                fill={band.fill}
-                className="cc-wave-breath"
-                style={
-                  {
-                    '--cc-wave-dur': band.waveDur,
-                    '--cc-wave-delay': band.waveDelay,
-                  } as React.CSSProperties
-                }
-              />
+              {/* Single sloshing liquid surface on top band; subtle breathing dividers below */}
+              {idx === 0 ? (
+                <g aria-hidden="true" pointerEvents="none">
+                  <g className={`cc-hero-slosh-${uid}`}>
+                    <path d={frontWave.fill} fill={band.fill} />
+                    <path
+                      d={frontWave.curve}
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity={0.62}
+                      strokeWidth="1.4"
+                    />
+                    <path
+                      d={frontWave.curve}
+                      fill="none"
+                      stroke={band.ink}
+                      strokeOpacity={0.16}
+                      strokeWidth="0.8"
+                    />
+                  </g>
+                </g>
+              ) : (
+                <path
+                  d={`M 60 ${band.yTop} Q 95 ${band.yTop - 5}, 130 ${band.yTop} T 200 ${band.yTop} T 270 ${band.yTop} L 270 ${band.yTop + 14} L 60 ${band.yTop + 14} Z`}
+                  fill={band.fill}
+                  className="cc-wave-breath"
+                  style={
+                    {
+                      '--cc-wave-dur': band.waveDur,
+                      '--cc-wave-delay': band.waveDelay,
+                    } as React.CSSProperties
+                  }
+                />
+              )}
               {idx > 0 && (
                 <line
                   x1="76"
