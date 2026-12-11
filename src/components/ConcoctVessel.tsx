@@ -265,203 +265,220 @@ function renderTextureContent(
   switch (texture) {
     case 'crystals':
       return {
-        width: 14,
-        height: 14,
+        width: 20,
+        height: 20,
         content: (
           <>
             <path
-              d="M 5 1.5 L 8 4.5 L 5 7.5 L 2 4.5 Z"
+              d="M 7 3 L 10 6 L 7 9 L 4 6 Z"
               fill="none"
               stroke={strokeInk}
-              strokeWidth="0.9"
+              strokeWidth="0.65"
             />
             <path
-              d="M 11 8 L 13 10 L 11 12 L 9 10 Z"
+              d="M 15 12 L 17 14 L 15 16 L 13 14 Z"
               fill={strokeInk}
-              fillOpacity="0.45"
+              fillOpacity="0.35"
             />
           </>
         ),
       };
     case 'cocoa-grain':
       return {
-        width: 12,
-        height: 12,
+        width: 16,
+        height: 16,
         content: (
           <>
-            <circle cx="2.5" cy="3" r="0.95" fill={strokeInk} />
-            <circle cx="8.5" cy="2.5" r="0.65" fill={strokeInk} />
-            <circle cx="6" cy="7.5" r="1.05" fill={strokeInk} />
-            <circle cx="10.5" cy="9.5" r="0.7" fill={strokeInk} />
-            <circle cx="2" cy="10" r="0.6" fill={strokeInk} />
+            <circle cx="3.5" cy="4" r="0.8" fill={strokeInk} fillOpacity="0.65" />
+            <circle cx="11.5" cy="3.5" r="0.55" fill={strokeInk} fillOpacity="0.65" />
+            <circle cx="8" cy="10" r="0.85" fill={strokeInk} fillOpacity="0.65" />
+            <circle cx="14" cy="13" r="0.6" fill={strokeInk} fillOpacity="0.65" />
+            <circle cx="3" cy="13.5" r="0.55" fill={strokeInk} fillOpacity="0.65" />
           </>
         ),
       };
     case 'oil-droplets':
       return {
-        width: 16,
-        height: 16,
+        width: 22,
+        height: 22,
         content: (
           <>
-            <circle cx="4.5" cy="4.5" r="2.2" fill="none" stroke={strokeInk} strokeWidth="1" />
-            <circle cx="12" cy="10.5" r="1.7" fill={strokeInk} fillOpacity="0.4" />
-            <circle cx="5.5" cy="13" r="1.0" fill={strokeInk} fillOpacity="0.55" />
-            <circle cx="12.5" cy="3.5" r="1.1" fill="none" stroke={strokeInk} strokeWidth="0.9" />
+            <circle cx="6" cy="6" r="2.1" fill="none" stroke={strokeInk} strokeWidth="0.65" />
+            <circle cx="16.5" cy="14" r="1.5" fill={strokeInk} fillOpacity="0.35" />
+            <circle cx="7.5" cy="17.5" r="0.9" fill={strokeInk} fillOpacity="0.35" />
+            <circle cx="17" cy="4.5" r="1.05" fill="none" stroke={strokeInk} strokeWidth="0.65" />
           </>
         ),
       };
     case 'water-ripples':
       return {
-        width: 18,
-        height: 10,
+        width: 32,
+        height: 16,
         content: (
-          <path
-            d="M 0 5 Q 4.5 2.5, 9 5 T 18 5"
-            fill="none"
-            stroke={strokeInk}
-            strokeWidth="1.1"
-          />
+          <>
+            <path
+              d="M 0 5 Q 8 3.6, 16 5 T 32 5"
+              fill="none"
+              stroke={strokeInk}
+              strokeWidth="0.65"
+            />
+            <path
+              d="M 0 13 Q 8 11.6, 16 13 T 32 13"
+              fill="none"
+              stroke={strokeInk}
+              strokeWidth="0.55"
+              strokeOpacity="0.7"
+            />
+          </>
         ),
       };
     case 'leaf-veins':
       return {
-        width: 14,
-        height: 14,
+        width: 20,
+        height: 20,
         content: (
           <>
-            <line x1="7" y1="0" x2="7" y2="14" stroke={strokeInk} strokeWidth="0.9" />
-            <path d="M 7 4 L 12 1 M 7 9 L 2 6 M 7 12 L 12 9" stroke={strokeInk} strokeWidth="0.85" fill="none" />
+            <line x1="10" y1="0" x2="10" y2="20" stroke={strokeInk} strokeWidth="0.6" />
+            <path d="M 10 5 L 16 1.5 M 10 12 L 4 8.5 M 10 17 L 16 13.5" stroke={strokeInk} strokeWidth="0.6" fill="none" />
           </>
         ),
       };
     case 'sesame-crumb':
       return {
-        width: 16,
-        height: 14,
+        width: 22,
+        height: 18,
         content: (
           <>
-            <ellipse cx="4" cy="4" rx="1.6" ry="0.9" transform="rotate(-25 4 4)" fill={strokeInk} />
-            <ellipse cx="12" cy="9.5" rx="1.5" ry="0.85" transform="rotate(20 12 9.5)" fill={strokeInk} />
-            <circle cx="9.5" cy="3.5" r="0.7" fill={strokeInk} fillOpacity="0.7" />
-            <circle cx="3.5" cy="11" r="0.65" fill={strokeInk} fillOpacity="0.6" />
+            <ellipse cx="5.5" cy="5" rx="1.3" ry="0.7" transform="rotate(-25 5.5 5)" fill={strokeInk} fillOpacity="0.7" />
+            <ellipse cx="16.5" cy="12.5" rx="1.3" ry="0.7" transform="rotate(20 16.5 12.5)" fill={strokeInk} fillOpacity="0.7" />
+            <circle cx="13" cy="4.5" r="0.6" fill={strokeInk} fillOpacity="0.7" />
+            <circle cx="4.5" cy="14" r="0.55" fill={strokeInk} fillOpacity="0.7" />
           </>
         ),
       };
     case 'grill-char':
       return {
-        width: 10,
-        height: 10,
+        width: 14,
+        height: 14,
         transform: 'rotate(36)',
         content: (
-          <line x1="0" y1="0" x2="0" y2="10" stroke={strokeInk} strokeWidth="2.1" />
+          <line x1="0" y1="0" x2="0" y2="14" stroke={strokeInk} strokeWidth="1.1" />
         ),
       };
     case 'brushed-metal':
       return {
-        width: 22,
-        height: 8,
+        width: 28,
+        height: 10,
         content: (
           <>
-            <line x1="0" y1="2" x2="14" y2="2" stroke={strokeInk} strokeWidth="0.85" />
-            <line x1="7" y1="6" x2="22" y2="6" stroke={strokeInk} strokeWidth="0.85" />
+            <line x1="0" y1="2.5" x2="17" y2="2.5" stroke={strokeInk} strokeWidth="0.6" />
+            <line x1="9" y1="7.5" x2="28" y2="7.5" stroke={strokeInk} strokeWidth="0.6" />
           </>
         ),
       };
     case 'rubber-tread':
       return {
-        width: 12,
-        height: 10,
+        width: 18,
+        height: 14,
         content: (
           <path
-            d="M 0 7 L 6 2 L 12 7"
+            d="M 1 9 L 9 4.5 L 17 9"
             fill="none"
             stroke={strokeInk}
-            strokeWidth="1.25"
+            strokeWidth="0.75"
             strokeLinecap="round"
           />
         ),
       };
     case 'brick-bond':
       return {
-        width: 16,
-        height: 12,
+        width: 22,
+        height: 14,
         content: (
           <path
-            d="M 0 0 H 16 M 0 6 H 16 M 8 0 V 6 M 0 6 V 12 M 16 6 V 12"
+            d="M 0 0 H 22 M 0 7 H 22 M 11 0 V 7 M 0 7 V 14 M 22 7 V 14"
             fill="none"
             stroke={strokeInk}
-            strokeWidth="0.85"
+            strokeWidth="0.6"
           />
         ),
       };
     case 'cash-guilloche':
       return {
-        width: 14,
-        height: 14,
+        width: 26,
+        height: 16,
         content: (
-          <path
-            d="M 0 7 Q 3.5 2, 7 7 T 14 7 M 0 7 Q 3.5 12, 7 7 T 14 7"
-            fill="none"
-            stroke={strokeInk}
-            strokeWidth="0.85"
-          />
+          <>
+            <path
+              d="M 0 8 Q 6.5 4.5, 13 8 T 26 8"
+              fill="none"
+              stroke={strokeInk}
+              strokeWidth="0.6"
+            />
+            <path
+              d="M 0 8 Q 6.5 11.5, 13 8 T 26 8"
+              fill="none"
+              stroke={strokeInk}
+              strokeWidth="0.5"
+              strokeOpacity="0.65"
+            />
+          </>
         ),
       };
     case 'denim-twill':
       return {
-        width: 6,
-        height: 6,
+        width: 8,
+        height: 8,
         transform: 'rotate(45)',
         content: (
-          <line x1="0" y1="0" x2="0" y2="6" stroke={strokeInk} strokeWidth="1.35" />
+          <line x1="0" y1="0" x2="0" y2="8" stroke={strokeInk} strokeWidth="0.75" />
         ),
       };
     case 'wood-grain':
       return {
-        width: 12,
-        height: 24,
+        width: 18,
+        height: 28,
         content: (
           <>
-            <path d="M 3 0 Q 5 12, 3 24" fill="none" stroke={strokeInk} strokeWidth="0.95" />
-            <path d="M 9 0 Q 7 12, 9 24" fill="none" stroke={strokeInk} strokeWidth="0.8" />
+            <path d="M 4.5 0 Q 6.5 14, 4.5 28" fill="none" stroke={strokeInk} strokeWidth="0.65" />
+            <path d="M 13.5 0 Q 11.5 14, 13.5 28" fill="none" stroke={strokeInk} strokeWidth="0.55" />
           </>
         ),
       };
     case 'spark-grid':
       return {
-        width: 16,
-        height: 16,
+        width: 20,
+        height: 20,
         content: (
           <>
-            <path d="M 2 8 H 10 L 14 4" fill="none" stroke={strokeInk} strokeWidth="0.9" />
-            <circle cx="2" cy="8" r="1.1" fill={strokeInk} />
-            <circle cx="14" cy="4" r="1.1" fill={strokeInk} />
+            <path d="M 0 10 H 20 M 10 0 V 20" fill="none" stroke={strokeInk} strokeWidth="0.45" strokeOpacity="0.55" />
+            <circle cx="10" cy="10" r="0.85" fill={strokeInk} fillOpacity="0.75" />
           </>
         ),
       };
     case 'bubble-fizz':
       return {
-        width: 14,
-        height: 14,
+        width: 20,
+        height: 20,
         content: (
           <>
-            <circle cx="4" cy="4.5" r="1.8" fill="none" stroke={strokeInk} strokeWidth="0.95" />
-            <circle cx="10.5" cy="10" r="1.3" fill="none" stroke={strokeInk} strokeWidth="0.9" />
-            <circle cx="10.5" cy="3.5" r="0.8" fill={strokeInk} fillOpacity="0.6" />
+            <circle cx="5.5" cy="6" r="1.5" fill="none" stroke={strokeInk} strokeWidth="0.65" />
+            <circle cx="14.5" cy="14" r="1.0" fill="none" stroke={strokeInk} strokeWidth="0.65" />
+            <circle cx="14.5" cy="5" r="0.6" fill={strokeInk} fillOpacity="0.5" />
           </>
         ),
       };
     case 'cloud-wisp':
     default:
       return {
-        width: 20,
-        height: 12,
+        width: 28,
+        height: 16,
         content: (
           <path
-            d="M 2 7 Q 6 3, 11 6 T 18 5"
+            d="M 2 9 Q 9 5.5, 16 8.5 T 26 7.5"
             fill="none"
             stroke={strokeInk}
-            strokeWidth="1.05"
+            strokeWidth="0.65"
             strokeLinecap="round"
           />
         ),
@@ -533,6 +550,7 @@ const PigmentDot: React.FC<{
       height="17"
       rx="5.5"
       fill={`url(#${uid}-tex-${index})`}
+      fillOpacity={0.45}
     />
     <rect
       x="0.5"
@@ -1509,6 +1527,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     <path
                       d={layer.path}
                       fill={`url(#${uid}-tex-${i})`}
+                      fillOpacity={0.34}
                       pointerEvents="none"
                     />
                     {isFocused && (
@@ -1885,6 +1904,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       <path
                         d={layer.path}
                         fill={`url(#${uid}-tex-${i})`}
+                        fillOpacity={0.34}
                         pointerEvents="none"
                       />
                       {isFocused && (

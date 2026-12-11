@@ -555,7 +555,7 @@ export const MATERIAL_PRESETS: Record<MaterialPresetId, MaterialPreset> = {
   },
   'berry-plum': {
     id: 'berry-plum',
-    texture: 'cash-guilloche',
+    texture: 'cloud-wisp',
     fillLight: '#6A3C79',
     fillBottomLight: '#542D61',
     inkLight: LIGHT_INK,
