@@ -67,9 +67,9 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
         {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5 md:justify-self-start">
           <button
             type="button"
             onClick={onGoHome}
@@ -151,7 +151,7 @@ export function Header({
         {/* Mode switcher: single-row on md+, clean second row on mobile 375px */}
         <nav
           aria-label="Game modes"
-          className="order-3 flex w-full items-center justify-center md:order-2 md:w-auto"
+          className="order-3 flex w-full items-center justify-center md:order-2 md:w-auto md:justify-self-center"
         >
           <div className="inline-flex w-full items-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] p-1 md:w-auto">
             {(
@@ -182,7 +182,7 @@ export function Header({
         </nav>
 
         {/* Utility icon controls */}
-        <div className="order-2 flex items-center gap-1.5 md:order-3">
+        <div className="order-2 flex items-center gap-1.5 md:order-3 md:justify-self-end">
           <button
             type="button"
             onClick={onOpenHowToPlay}

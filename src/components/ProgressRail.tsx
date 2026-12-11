@@ -110,9 +110,9 @@ export function ProgressRail({
       aria-label="Edition progress"
       className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]">
         {/* Left: Specimen counter */}
-        <div className="flex items-center gap-2 text-xs font-medium text-[var(--cc-ink-secondary)] sm:text-sm">
+        <div className="order-1 flex items-center gap-2 text-xs font-medium text-[var(--cc-ink-secondary)] sm:text-sm md:justify-self-start">
           <span>Specimen</span>
           <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
             {currentRound + 1} / {ROUNDS_PER_EDITION}
@@ -120,7 +120,11 @@ export function ProgressRail({
         </div>
 
         {/* Center: 5 Farflung-inspired rounded-square specimen nodes */}
-        <div className="flex items-center gap-2" role="group" aria-label="Specimens in this edition">
+        <div
+          className="order-3 flex w-full items-center justify-center gap-2 md:order-2 md:w-auto md:justify-self-center"
+          role="group"
+          aria-label="Specimens in this edition"
+        >
           {Array.from({ length: ROUNDS_PER_EDITION }, (_, idx) => {
             const result = results[idx];
             const isCurrent = idx === currentRound;
@@ -178,7 +182,7 @@ export function ProgressRail({
         </div>
 
         {/* Right: Cumulative Purity & optional Report trigger */}
-        <div className="flex items-center gap-2.5">
+        <div className="order-2 flex items-center gap-2.5 md:order-3 md:justify-self-end">
           <div className="flex items-baseline gap-1.5 text-xs sm:text-sm">
             <span className="text-[var(--cc-ink-secondary)]">Purity</span>
             <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
