@@ -102,5 +102,15 @@ describe('materialVisuals WCAG contrast & puzzle coverage', () => {
       'leaf-green',
       'cheese-gold',
     ]);
+
+    const trashBin = PUZZLES.find((p) => p.id === 'ed11-trash-bin');
+    expect(trashBin).toBeDefined();
+    const trashBinVisuals = resolvePuzzleVisuals(trashBin!.ingredients, 'light');
+    expect(trashBinVisuals.map((v) => v.presetId)).toEqual([
+      'denim-twill',
+      'leaf-green',
+      'coral-plastic',
+      'cedar-wood',
+    ]);
   });
 });

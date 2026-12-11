@@ -239,25 +239,34 @@ const ILLUSTRATIONS: Record<SpecimenIllustrationId, () => React.ReactNode> = {
 
   'trash-bin': () => (
     <g {...STROKE_PROPS}>
-      <path d="M26 14v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3" fill="none" />
+      <path d="M16 18h-4a2 2 0 0 0-2 2v3" fill="none" />
+      <path d="M27 13v-2.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V13" fill="none" />
       <rect
         x="15"
-        y="14"
-        width="34"
-        height="5"
-        rx="2"
+        y="13"
+        width="35"
+        height="6"
+        rx="2.5"
         fill="var(--cc-pigment-slate)"
       />
       <path
-        d="M18 19h28l-3 32a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3l-3-32Z"
-        fill="var(--cc-pigment-verdigris)"
+        d="M18 19h29l-3 31a3 3 0 0 1-3 3H23a3 3 0 0 1-3-3l-2-31Z"
+        fill="var(--cc-pigment-slate)"
       />
-      <path d="M26 25v22M32 25v22M38 25v22" fill="none" />
       <path
-        d="M21 23h22"
+        d="M21 24h23"
         fill="none"
         stroke="var(--cc-surface-subtle)"
         strokeOpacity="0.6"
+      />
+      <path d="M27 28v19M33 28v19M39 28v19" fill="none" />
+      <circle cx="21" cy="52" r="5" fill="var(--cc-ink)" />
+      <circle
+        cx="21"
+        cy="52"
+        r="1.8"
+        fill="var(--cc-surface-subtle)"
+        stroke="none"
       />
     </g>
   ),

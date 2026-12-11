@@ -598,7 +598,7 @@ const MATCH_RULES: Array<{ test: RegExp; preset: MaterialPresetId }> = [
   { test: /\b(sugar|sucrose|fructose|glucose|sweetener|icing)\b/, preset: 'sugar-crystal' },
   { test: /\b(oil|butter|lard|grease|fat|margarine)\b/, preset: 'golden-oil' },
   { test: /\b(bun|dough|crust|bread|flour|wheat|potato|starch|fries|pasta|cereal|rice|grain|wafer|pastry)\b/, preset: 'toasted-bun' },
-  { test: /\b(lettuce|pickle|spinach|veggie|produce|salad|forest|rainforest|woodland|tree|leaf|chlorophyll|grass|pasture|farm|crop|plant|fiber|pulp|apple)\b/, preset: 'leaf-green' },
+  { test: /\b(lettuce|pickle|spinach|veggie|produce|salad|forest|rainforest|woodland|tree|leaf|chlorophyll|grass|pasture|farm|crop|plant|fiber|pulp|apple|food scraps|leftovers|peels)\b/, preset: 'leaf-green' },
 
   // Liquids, oceans, ice, sky
   { test: /\b(ocean|sea|seas|marine|freight|shipping|cargo)\b/, preset: 'ocean-deep' },
@@ -618,7 +618,7 @@ const MATCH_RULES: Array<{ test: RegExp; preset: MaterialPresetId }> = [
   { test: /\b(soil|dirt|compost|landfill|trash|scrap|mud|wastewater|sewage)\b/, preset: 'earth-soil' },
   { test: /\b(glass|window|screen|display|lens)\b/, preset: 'glacier-ice' },
   { test: /\b(plastic|polymer|foam|mesh|synthetic|wrapper|packaging|nylon|polyester)\b/, preset: 'coral-plastic' },
-  { test: /\b(denim|jeans|fabric|cotton|cloth|textile|thread|sewing)\b/, preset: 'denim-twill' },
+  { test: /\b(denim|jeans|fabric|cotton|cloth|clothes|textile|textiles|thread|sewing)\b/, preset: 'denim-twill' },
 
   // Money, housing, work, life, energy
   { test: /\b(house|housing|rent|mortgage|home|building|venue|catering|brick)\b/, preset: 'brick-housing' },
