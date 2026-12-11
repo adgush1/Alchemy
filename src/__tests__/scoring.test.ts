@@ -167,6 +167,7 @@ describe('formatShareText', () => {
     expect(text).toContain('Purity: 420/500 · Apothecary');
     expect(text).toContain('🟩🟩🟩🟩🟩 100 · Nutella');
     expect(text).toContain('🟨🟨🟨🟨⬜  80 · 14-Karat Yellow Gold');
+    expect(text).toContain('https://concoctle.org');
   });
 });
 

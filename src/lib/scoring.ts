@@ -286,5 +286,7 @@ export function formatShareText(
     `Purity: ${totalScore}/${maxScore} · ${rank}`,
     '',
     ...rows,
+    '',
+    'https://concoctle.org',
   ].join('\n');
 }

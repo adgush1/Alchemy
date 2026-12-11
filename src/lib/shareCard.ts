@@ -622,7 +622,7 @@ export async function generateLabCardBlob(
 
   ctx.textAlign = 'right';
   ctx.font = '500 13px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('CONCOCT', LOGICAL_WIDTH - 60, 616);
+  ctx.fillText('concoctle.org', LOGICAL_WIDTH - 60, 616);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
