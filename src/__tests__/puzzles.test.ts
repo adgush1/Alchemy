@@ -6,6 +6,7 @@ import {
   ROUNDS_PER_EDITION,
   TOTAL_EDITIONS,
   getDailyEdition,
+  getDateKeyForEdition,
   getEditionByNumber,
   getEditionNumberForDate,
   getLocalDateKey,
@@ -92,7 +93,7 @@ describe('PUZZLES dataset integrity', () => {
   it('exports expected constants and category metadata', () => {
     expect(TOTAL_EDITIONS).toBe(12);
     expect(ROUNDS_PER_EDITION).toBe(5);
-    expect(EPOCH_DATE_KEY).toBe('2026-12-01');
+    expect(EPOCH_DATE_KEY).toBe('2026-12-11');
 
     for (const cat of ALL_CATEGORIES) {
       expect(CATEGORY_META[cat].label.length).toBeGreaterThan(0);
@@ -184,11 +185,13 @@ describe('Date and Edition helpers', () => {
   });
 
   it('maps epoch and future dates to 1-based edition numbers', () => {
+    expect(getEditionNumberForDate('2026-12-11')).toBe(1);
+    expect(getEditionNumberForDate('2026-12-12')).toBe(2);
+    expect(getEditionNumberForDate('2026-12-22')).toBe(12);
+    expect(getEditionNumberForDate('2026-12-23')).toBe(13);
     expect(getEditionNumberForDate('2026-12-01')).toBe(1);
-    expect(getEditionNumberForDate('2026-12-10')).toBe(10);
-    expect(getEditionNumberForDate('2026-12-12')).toBe(12);
-    expect(getEditionNumberForDate('2026-12-13')).toBe(13);
-    expect(getEditionNumberForDate('2026-11-20')).toBe(1);
+    expect(getDateKeyForEdition(1)).toBe('2026-12-11');
+    expect(getDateKeyForEdition(2)).toBe('2026-12-12');
   });
 
   it('wraps edition numbers cleanly across TOTAL_EDITIONS', () => {
@@ -204,8 +207,8 @@ describe('Date and Edition helpers', () => {
   });
 
   it('returns daily edition bundle matching dateKey', () => {
-    const daily = getDailyEdition('2026-12-01');
-    expect(daily.dateKey).toBe('2026-12-01');
+    const daily = getDailyEdition('2026-12-11');
+    expect(daily.dateKey).toBe('2026-12-11');
     expect(daily.editionNumber).toBe(1);
     expect(daily.puzzles).toHaveLength(5);
     expect(daily.puzzles[0].title).toBe('Nutella');

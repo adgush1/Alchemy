@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
 import {
   CATEGORY_META,
   getDailyEdition,
   getEditionByNumber,
+  getLocalDateKey,
+  getMsUntilNextDaily,
   getPracticePuzzles,
   ROUNDS_PER_EDITION,
 } from './data/puzzles';
@@ -63,7 +65,9 @@ function pickNextPracticeIndex(length: number, currentIndex: number): number {
 }
 
 export function App() {
-  const daily = useMemo(() => getDailyEdition(), []);
+  const [todayDateKey, setTodayDateKey] = useState<string>(() => getLocalDateKey());
+  const daily = useMemo(() => getDailyEdition(todayDateKey), [todayDateKey]);
+  const lastDailyDateKeyRef = useRef<string>(daily.dateKey);
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [muted, setMuted] = useState<boolean>(() => loadMuted());
@@ -126,6 +130,44 @@ export function App() {
       setAnnouncement(message);
     });
   }, []);
+
+  // Automatically roll over at 12:00 AM local time to refresh the daily edition
+  useEffect(() => {
+    const checkRollover = () => {
+      const next = getLocalDateKey();
+      setTodayDateKey((prev) => (prev === next ? prev : next));
+    };
+
+    const timeoutId = window.setTimeout(checkRollover, getMsUntilNextDaily() + 250);
+    const intervalId = window.setInterval(checkRollover, 60_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkRollover();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', checkRollover);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', checkRollover);
+    };
+  }, [todayDateKey]);
+
+  useEffect(() => {
+    if (lastDailyDateKeyRef.current === daily.dateKey) {
+      return;
+    }
+    lastDailyDateKeyRef.current = daily.dateKey;
+    setDailyProgress(loadDailyProgress(daily.dateKey, daily.editionNumber, daily.puzzles));
+    setSummaryOpen(false);
+    setHoveredIndex(null);
+    setActiveDivider(null);
+    announce(`Edition No. ${daily.editionNumber} is now live.`);
+  }, [daily, announce]);
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -379,6 +421,16 @@ export function App() {
   };
 
   const handleSelectArchiveEdition = (editionNumber: number) => {
+    if (editionNumber > daily.editionNumber) {
+      return;
+    }
+    if (editionNumber === daily.editionNumber) {
+      setMode('daily');
+      setScreen('play');
+      setHoveredIndex(null);
+      setActiveDivider(null);
+      return;
+    }
     const puzzles = getEditionByNumber(editionNumber);
     setArchiveEditionNumber(editionNumber);
     setArchiveProgress(loadArchiveProgress(editionNumber, puzzles));
@@ -597,6 +649,7 @@ export function App() {
           mode={mode}
           activeEditionNumber={archiveEditionNumber}
           dailyEditionNumber={daily.editionNumber}
+          dailyProgress={dailyProgress}
           onClose={() => setArchiveOpen(false)}
           onSelectEdition={handleSelectArchiveEdition}
           onLaunchPractice={handleLaunchPractice}

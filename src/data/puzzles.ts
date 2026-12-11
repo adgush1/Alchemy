@@ -8,7 +8,7 @@ import type {
 
 export const TOTAL_EDITIONS = 12;
 export const ROUNDS_PER_EDITION = 5;
-export const EPOCH_DATE_KEY = '2026-12-01';
+export const EPOCH_DATE_KEY = '2026-12-11';
 
 export const CATEGORY_META: Record<
   PuzzleCategory,
@@ -2726,13 +2726,25 @@ export function getLocalDateKey(date: Date = new Date()): string {
 
 /**
  * Returns 1-based edition number (>= 1) for a YYYY-MM-DD date key.
- * Maps EPOCH_DATE_KEY ('2026-12-01') -> 1, '2026-12-10' -> 10, etc.
+ * Maps EPOCH_DATE_KEY ('2026-12-11') -> 1, '2026-12-12' -> 2, etc.
  */
 export function getEditionNumberForDate(dateKey: string): number {
   const epochMs = parseDateKeyToUtcMs(EPOCH_DATE_KEY);
   const targetMs = parseDateKeyToUtcMs(dateKey);
   const diffDays = Math.round((targetMs - epochMs) / MS_PER_DAY);
   return Math.max(1, diffDays + 1);
+}
+
+/**
+ * Returns the YYYY-MM-DD calendar date key assigned to a 1-based edition number.
+ */
+export function getDateKeyForEdition(editionNumber: number): string {
+  const safeEdition = Number.isFinite(editionNumber)
+    ? Math.max(1, Math.floor(editionNumber))
+    : 1;
+  const ms = parseDateKeyToUtcMs(EPOCH_DATE_KEY) + (safeEdition - 1) * MS_PER_DAY;
+  const dt = new Date(ms);
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
 }
 
 /**

@@ -1,14 +1,17 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
-import { CheckCircle2, ChevronRight, CircleDot, FlaskConical, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ChevronRight, CircleDot, Clock, FlaskConical, Lock, X } from 'lucide-react';
 import {
   CATEGORY_META,
+  getDateKeyForEdition,
   getEditionByNumber,
+  getMsUntilNextDaily,
   ROUNDS_PER_EDITION,
   TOTAL_EDITIONS,
 } from '../data/puzzles';
 import { loadArchiveProgress, loadCompletedEditions } from '../lib/storage';
 import { SpecimenIllustration } from './SpecimenIllustration';
 import type {
+  DailyProgress,
   GameMode,
   Puzzle,
   PuzzleCategory,
@@ -20,9 +23,27 @@ export interface ArchiveDrawerProps {
   mode: GameMode;
   activeEditionNumber: number;
   dailyEditionNumber: number;
+  dailyProgress?: DailyProgress;
   onClose: () => void;
   onSelectEdition: (editionNumber: number) => void;
   onLaunchPractice: (category: PuzzleCategory | 'all') => void;
+}
+
+function formatShortDate(dateKey: string): string {
+  const parsed = new Date(`${dateKey}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateKey;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((v) => String(v).padStart(2, '0')).join(':');
 }
 
 const PRACTICE_CATEGORIES: Array<PuzzleCategory | 'all'> = [
@@ -58,6 +79,7 @@ export function ArchiveDrawer({
   mode,
   activeEditionNumber,
   dailyEditionNumber,
+  dailyProgress,
   onClose,
   onSelectEdition,
   onLaunchPractice,
@@ -65,6 +87,16 @@ export function ArchiveDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const [msUntilNext, setMsUntilNext] = useState<number>(() => getMsUntilNextDaily());
+
+  useEffect(() => {
+    if (!open) return;
+    setMsUntilNext(getMsUntilNextDaily());
+    const id = window.setInterval(() => {
+      setMsUntilNext(getMsUntilNextDaily());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -89,37 +121,49 @@ export function ArchiveDrawer({
     };
   }, [open]);
 
+  const releasedCount = Math.max(1, Math.min(dailyEditionNumber, TOTAL_EDITIONS));
+  const upcomingCount = Math.max(0, TOTAL_EDITIONS - releasedCount);
+
   const editions = useMemo(() => {
     const completedRaw: unknown = open ? loadCompletedEditions() : {};
-    return Array.from({ length: TOTAL_EDITIONS }, (_, idx) => {
-      const editionNumber = idx + 1;
+    return Array.from({ length: releasedCount }, (_, idx) => {
+      const editionNumber = releasedCount - idx;
       const puzzles = getEditionByNumber(editionNumber);
-      const archiveProgress = open ? loadArchiveProgress(editionNumber) : null;
+      const isToday = editionNumber === dailyEditionNumber;
+      const progress = isToday && dailyProgress
+        ? dailyProgress
+        : open
+          ? loadArchiveProgress(editionNumber)
+          : null;
       const fromCompleted = resolveCompletedScore(completedRaw, editionNumber);
 
-      const solvedCount = archiveProgress
-        ? Object.keys(archiveProgress.results).length
-        : 0;
+      const solvedCount = progress ? Object.keys(progress.results).length : 0;
       const isCompleted =
-        Boolean(archiveProgress?.completed) || fromCompleted.completed;
-      const score =
-        archiveProgress?.completed
-          ? archiveProgress.totalScore
-          : fromCompleted.score;
+        Boolean(progress?.completed) || fromCompleted.completed;
+      const score = progress?.completed
+        ? progress.totalScore
+        : fromCompleted.score;
+      const hideSpoilers = isToday && !isCompleted;
 
       return {
         editionNumber,
-        firstTitle: puzzles[0]?.title ?? `Edition ${editionNumber}`,
+        dateLabel: formatShortDate(getDateKeyForEdition(editionNumber)),
+        firstTitle: hideSpoilers
+          ? 'Today’s Daily Concoct'
+          : (puzzles[0]?.title ?? `Edition ${editionNumber}`),
         firstIllustration: (puzzles[0]?.illustration ??
           'nutella-jar') as SpecimenIllustrationId,
-        previewNames: puzzles.slice(1, 3).map((p: Puzzle) => p.title),
-        isToday: editionNumber === dailyEditionNumber,
+        hideSpoilers,
+        previewNames: hideSpoilers
+          ? []
+          : puzzles.slice(1, 3).map((p: Puzzle) => p.title),
+        isToday,
         isCompleted,
         solvedCount,
         score,
       };
     });
-  }, [open, dailyEditionNumber]);
+  }, [open, releasedCount, dailyEditionNumber, dailyProgress]);
 
   return (
     <dialog
@@ -160,7 +204,8 @@ export function ArchiveDrawer({
           <div className="space-y-2">
             {editions.map((ed) => {
               const isSelected =
-                mode === 'archive' && activeEditionNumber === ed.editionNumber;
+                (mode === 'archive' && activeEditionNumber === ed.editionNumber) ||
+                (mode === 'daily' && ed.isToday);
 
               return (
                 <button
@@ -177,13 +222,21 @@ export function ArchiveDrawer({
                   }`}
                 >
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] p-1.5">
-                    <SpecimenIllustration id={ed.firstIllustration} size={36} />
+                    {ed.hideSpoilers ? (
+                      <FlaskConical
+                        className="h-5 w-5 text-[var(--cc-primary)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <SpecimenIllustration id={ed.firstIllustration} size={36} />
+                    )}
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono-num text-xs font-semibold text-[var(--cc-ink-secondary)]">
-                        No. {String(ed.editionNumber).padStart(2, '0')}
+                        No. {String(ed.editionNumber).padStart(2, '0')} · {ed.dateLabel}
                       </span>
                       {ed.isToday && (
                         <span className="rounded-full bg-[var(--cc-primary)]/14 px-2 py-0.5 text-[11px] font-semibold text-[var(--cc-primary)]">
@@ -215,11 +268,15 @@ export function ArchiveDrawer({
                     <p className="mt-1 truncate text-sm font-semibold text-[var(--cc-ink)]">
                       {ed.firstTitle}
                     </p>
-                    {ed.previewNames.length > 0 && (
+                    {ed.hideSpoilers ? (
+                      <p className="mt-0.5 truncate text-xs text-[var(--cc-muted)]">
+                        {ROUNDS_PER_EDITION} everyday specimens
+                      </p>
+                    ) : ed.previewNames.length > 0 ? (
                       <p className="mt-0.5 truncate text-xs text-[var(--cc-muted)]">
                         {ed.previewNames.join(' · ')} &amp; more
                       </p>
-                    )}
+                    ) : null}
                   </div>
 
                   <ChevronRight
@@ -230,6 +287,38 @@ export function ArchiveDrawer({
                 </button>
               );
             })}
+
+            {/* Locked Upcoming Daily Edition card */}
+            <div className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/55 p-3.5 text-left">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-muted)]">
+                <Lock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-num text-xs font-semibold text-[var(--cc-ink-secondary)]">
+                    No. {String(dailyEditionNumber + 1).padStart(2, '0')} ·{' '}
+                    {formatShortDate(getDateKeyForEdition(dailyEditionNumber + 1))}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--cc-ink-secondary)]">
+                    <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Unlocks at 12:00 AM</span>
+                  </span>
+                </div>
+
+                <p className="mt-1 truncate text-sm font-semibold text-[var(--cc-ink)]">
+                  Next Daily Concoct
+                </p>
+                <p className="mt-0.5 font-mono-num text-xs text-[var(--cc-muted)]">
+                  Refreshes automatically in {formatCountdown(msUntilNext)}
+                </p>
+                {upcomingCount > 0 && (
+                  <p className="mt-1 text-[11px] text-[var(--cc-ink-secondary)]">
+                    {upcomingCount} upcoming {upcomingCount === 1 ? 'edition' : 'editions'} queued — 1 new game unlocks every day at 12:00 AM
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Quick launch into Practice Mode */}

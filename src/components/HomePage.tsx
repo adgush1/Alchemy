@@ -8,7 +8,7 @@ import {
   FlaskConical,
   HelpCircle,
 } from 'lucide-react';
-import { ROUNDS_PER_EDITION, TOTAL_EDITIONS } from '../data/puzzles';
+import { ROUNDS_PER_EDITION } from '../data/puzzles';
 import type { DailyProgress, PlayerStats } from '../types/game';
 
 export interface HomePageProps {
@@ -442,7 +442,7 @@ export function HomePage({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span>Archive ({TOTAL_EDITIONS} Editions)</span>
+              <span>Archive</span>
             </button>
 
             <button
