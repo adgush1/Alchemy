@@ -1,4 +1,5 @@
-import { BarChart3, HelpCircle, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import { BarChart3, HelpCircle, LogIn, Moon, Sun, Users, Volume2, VolumeX } from 'lucide-react';
+import type { AuthUser } from '../types/account';
 import type { GameMode, ThemeMode } from '../types/game';
 
 export interface HeaderProps {
@@ -8,9 +9,13 @@ export interface HeaderProps {
   dateKey: string;
   muted: boolean;
   theme: ThemeMode;
+  user: AuthUser | null;
+  incomingRequestCount: number;
   onGoHome: () => void;
   onChangeMode: (mode: GameMode) => void;
   onOpenArchive: () => void;
+  onOpenAuth: () => void;
+  onOpenFriends: (tab?: 'board' | 'friends' | 'account') => void;
   onOpenHowToPlay: () => void;
   onOpenStats: () => void;
   onToggleMute: () => void;
@@ -33,9 +38,13 @@ export function Header({
   dateKey,
   muted,
   theme,
+  user,
+  incomingRequestCount,
   onGoHome,
   onChangeMode,
   onOpenArchive,
+  onOpenAuth,
+  onOpenFriends,
   onOpenHowToPlay,
   onOpenStats,
   onToggleMute,
@@ -182,13 +191,57 @@ export function Header({
         </nav>
 
         {/* Utility icon controls */}
-        <div className="order-2 flex items-center gap-1.5 md:order-3 md:justify-self-end">
+        <div className="order-2 flex items-center gap-1 md:order-3 md:justify-self-end">
+          {user ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenFriends('board')}
+                aria-label={
+                  incomingRequestCount > 0
+                    ? `Friends (${incomingRequestCount} pending requests)`
+                    : 'Friends leaderboard'
+                }
+                title="Friends"
+                className="ui-press hit-target-44 relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
+              >
+                <Users className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {incomingRequestCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--cc-copper)] ring-2 ring-[var(--cc-surface)]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenFriends('account')}
+                aria-label={`Account @${user.username}`}
+                title={`@${user.username}`}
+                className="ui-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-border-strong)]"
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--cc-primary)] font-mono-num text-[10px] font-bold uppercase text-[var(--cc-primary-ink)]">
+                  {(user.displayName || user.username).slice(0, 1)}
+                </span>
+                <span className="hidden max-w-[84px] truncate lg:inline">
+                  @{user.username}
+                </span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="ui-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface)] px-3 py-1 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
+            >
+              <LogIn className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Sign in</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenHowToPlay}
             aria-label="How to play"
             title="How to play"
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             <HelpCircle className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -198,7 +251,7 @@ export function Header({
             onClick={onOpenStats}
             aria-label="Player statistics"
             title="Statistics"
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             <BarChart3 className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -209,7 +262,7 @@ export function Header({
             aria-label={muted ? 'Unmute glass resonance audio' : 'Mute glass resonance audio'}
             aria-pressed={!muted}
             title={muted ? 'Sound off' : 'Sound on'}
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             {muted ? (
               <VolumeX className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -223,7 +276,7 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'Switch to dark obsidian lab theme' : 'Switch to light archival theme'}
             title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--cc-ink-secondary)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             {theme === 'light' ? (
               <Moon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />

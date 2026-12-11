@@ -11,6 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/analytics": "^2.0.1",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
@@ -18,8 +19,10 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.6",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "@vercel/node": "^39.0.1",
     "@vitejs/plugin-react": "^4.4.1",
     "tailwindcss": "^4.1.6",
     "typescript": "~5.8.3",

@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Clock, Copy, Download, Flame, X } from 'lucide-react';
+import { Check, Clock, Copy, Download, Flame, Users, X } from 'lucide-react';
 import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
 import { playButtonClick, playSuccessPing } from '../lib/audio';
 import { resolvePuzzleVisuals } from '../lib/materialVisuals';
 import { formatShareText, getRankTier } from '../lib/scoring';
 import { downloadLabCard } from '../lib/shareCard';
+import type { AuthUser } from '../types/account';
 import type {
   GameMode,
   PlayerStats,
@@ -24,8 +25,11 @@ export interface SummaryModalProps {
   results: Record<number, RoundResult>;
   totalScore: number;
   stats: PlayerStats;
+  user?: AuthUser | null;
   onClose: () => void;
   onInspectRound: (roundIndex: number) => void;
+  onOpenFriends?: () => void;
+  onOpenAuth?: () => void;
   onAnnounce: (message: string) => void;
 }
 
@@ -114,8 +118,11 @@ export function SummaryModal({
   results,
   totalScore,
   stats,
+  user,
   onClose,
   onInspectRound,
+  onOpenFriends,
+  onOpenAuth,
   onAnnounce,
 }: SummaryModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -334,6 +341,29 @@ export function SummaryModal({
               </div>
             )}
           </div>
+
+          {mode === 'daily' && (onOpenFriends || onOpenAuth) && (
+            <button
+              type="button"
+              onClick={() => {
+                playButtonClick(muted, 'secondary');
+                onClose();
+                if (user) {
+                  onOpenFriends?.();
+                } else {
+                  onOpenAuth?.();
+                }
+              }}
+              className="ui-press mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3.5 py-2 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
+            >
+              <Users className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {user
+                  ? 'Compare with Friends on Today’s Board'
+                  : 'Sign in to Compare Scores with Friends'}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Pinned Share & Export actions */}

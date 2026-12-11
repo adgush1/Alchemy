@@ -45,8 +45,18 @@ import { RevealCard } from './components/RevealCard';
 import { SpecimenIllustration } from './components/SpecimenIllustration';
 import { SummaryModal } from './components/SummaryModal';
 import { ArchiveDrawer } from './components/ArchiveDrawer';
+import { AuthModal } from './components/AuthModal';
+import { FriendsModal } from './components/FriendsModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { StatsModal } from './components/StatsModal';
+import {
+  acceptInviteLink,
+  fetchAuthState,
+  fetchFriends,
+  lookupInvite,
+  submitDailyScore,
+} from './lib/api';
+import type { AuthUser, InviterPreview } from './types/account';
 import type {
   DailyProgress,
   GameMode,
@@ -133,6 +143,132 @@ export function App() {
   const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [statsOpen, setStatsOpen] = useState<boolean>(false);
 
+  // Account & Friends state
+  const [authConfigured, setAuthConfigured] = useState<boolean>(true);
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [incomingRequestCount, setIncomingRequestCount] = useState<number>(0);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [friendsModalOpen, setFriendsModalOpen] = useState<boolean>(false);
+  const [friendsInitialTab, setFriendsInitialTab] = useState<'board' | 'friends' | 'account'>('board');
+  const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(null);
+  const [pendingInviter, setPendingInviter] = useState<InviterPreview | null>(null);
+  const syncedScoreKeyRef = useRef<string | null>(null);
+
+  const announce = useCallback((message: string) => {
+    setAnnouncement('');
+    window.requestAnimationFrame(() => {
+      setAnnouncement(message);
+    });
+  }, []);
+
+  // Load auth state & handle ?invite=<code> links on initial mount
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get('invite')?.trim() || null;
+    if (inviteCode) {
+      params.delete('invite');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+
+    void (async () => {
+      const authState = await fetchAuthState();
+      if (!active) return;
+      setAuthConfigured(authState.configured);
+      setGoogleClientId(authState.googleClientId);
+      setUser(authState.user);
+
+      if (authState.user) {
+        try {
+          const f = await fetchFriends();
+          if (active) setIncomingRequestCount(f.incomingRequests.length);
+        } catch {
+          // Ignore transient error
+        }
+        if (inviteCode) {
+          try {
+            const accepted = await acceptInviteLink(inviteCode);
+            if (active) {
+              announce(`You and @${accepted.friend.username} are now friends!`);
+              setFriendsInitialTab('friends');
+              setFriendsModalOpen(true);
+            }
+          } catch {
+            // Invalid or self invite link
+          }
+        }
+      } else if (inviteCode && authState.configured) {
+        const inviter = await lookupInvite(inviteCode);
+        if (active && inviter) {
+          setPendingInviteCode(inviteCode);
+          setPendingInviter(inviter);
+          setAuthModalOpen(true);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [announce]);
+
+  // Auto-sync today's completed daily score to the private friends leaderboard
+  useEffect(() => {
+    if (!user || !dailyProgress.completed) return;
+    const syncKey = `${user.id}:${daily.dateKey}:${dailyProgress.totalScore}`;
+    if (syncedScoreKeyRef.current === syncKey) return;
+    syncedScoreKeyRef.current = syncKey;
+
+    const roundScores: number[] = [];
+    const roundGuesses: number[][] = [];
+    for (let i = 0; i < ROUNDS_PER_EDITION; i += 1) {
+      const r = dailyProgress.results[i];
+      roundScores.push(r ? r.score : 0);
+      roundGuesses.push(r ? r.guess : []);
+    }
+
+    void submitDailyScore({
+      dateKey: daily.dateKey,
+      editionNumber: daily.editionNumber,
+      totalScore: dailyProgress.totalScore,
+      roundScores,
+      roundGuesses,
+      currentStreak: stats.currentStreak,
+      bestStreak: stats.maxStreak,
+    }).catch(() => {
+      syncedScoreKeyRef.current = null;
+    });
+  }, [user, daily.dateKey, daily.editionNumber, dailyProgress, stats.currentStreak, stats.maxStreak]);
+
+  const handleAuthenticated = useCallback(
+    async (loggedInUser: AuthUser) => {
+      setUser(loggedInUser);
+      if (pendingInviteCode) {
+        const code = pendingInviteCode;
+        setPendingInviteCode(null);
+        setPendingInviter(null);
+        try {
+          const accepted = await acceptInviteLink(code);
+          announce(`You and @${accepted.friend.username} are now friends!`);
+          setFriendsInitialTab('friends');
+          setFriendsModalOpen(true);
+        } catch {
+          // Ignore expired/self invite
+        }
+      }
+      try {
+        const f = await fetchFriends();
+        setIncomingRequestCount(f.incomingRequests.length);
+      } catch {
+        // Ignore
+      }
+    },
+    [pendingInviteCode, announce],
+  );
+
   // Sync theme attribute & persistence
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -145,13 +281,6 @@ export function App() {
   useEffect(() => {
     setAudioMuted(muted);
   }, [muted]);
-
-  const announce = useCallback((message: string) => {
-    setAnnouncement('');
-    window.requestAnimationFrame(() => {
-      setAnnouncement(message);
-    });
-  }, []);
 
   // Automatically roll over at 12:00 AM local time to refresh the daily edition
   useEffect(() => {
@@ -532,11 +661,22 @@ export function App() {
           dateKey={daily.dateKey}
           muted={muted}
           theme={theme}
+          user={user}
+          incomingRequestCount={incomingRequestCount}
           onGoHome={handleGoHome}
           onChangeMode={handleChangeMode}
           onOpenArchive={() => {
             playModalSound(true, muted);
             setArchiveOpen(true);
+          }}
+          onOpenAuth={() => {
+            playModalSound(true, muted);
+            setAuthModalOpen(true);
+          }}
+          onOpenFriends={(tab = 'board') => {
+            playModalSound(true, muted);
+            setFriendsInitialTab(tab);
+            setFriendsModalOpen(true);
           }}
           onOpenHowToPlay={() => {
             playModalSound(true, muted);
@@ -712,6 +852,7 @@ export function App() {
           results={activeProgress.results}
           totalScore={activeProgress.totalScore}
           stats={stats}
+          user={user}
           onClose={() => {
             playModalSound(false, muted);
             setSummaryOpen(false);
@@ -719,6 +860,15 @@ export function App() {
           onInspectRound={(idx) => {
             setSummaryOpen(false);
             handleSelectRound(idx);
+          }}
+          onOpenFriends={() => {
+            playModalSound(true, muted);
+            setFriendsInitialTab('board');
+            setFriendsModalOpen(true);
+          }}
+          onOpenAuth={() => {
+            playModalSound(true, muted);
+            setAuthModalOpen(true);
           }}
           onAnnounce={announce}
         />
@@ -757,6 +907,41 @@ export function App() {
             setStatsOpen(false);
           }}
         />
+
+        <AuthModal
+          open={authModalOpen}
+          configured={authConfigured}
+          googleClientId={googleClientId}
+          pendingInviter={pendingInviter}
+          onClose={() => {
+            playModalSound(false, muted);
+            setAuthModalOpen(false);
+          }}
+          onAuthenticated={(loggedInUser) => {
+            void handleAuthenticated(loggedInUser);
+          }}
+        />
+
+        {user && (
+          <FriendsModal
+            open={friendsModalOpen}
+            initialTab={friendsInitialTab}
+            user={user}
+            dateKey={daily.dateKey}
+            editionNumber={daily.editionNumber}
+            onClose={() => {
+              playModalSound(false, muted);
+              setFriendsModalOpen(false);
+            }}
+            onUserUpdated={(updated) => setUser(updated)}
+            onSignedOut={() => {
+              setUser(null);
+              setIncomingRequestCount(0);
+              syncedScoreKeyRef.current = null;
+            }}
+            onIncomingCountChange={setIncomingRequestCount}
+          />
+        )}
       </div>
     </div>
   );

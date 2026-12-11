@@ -1,10 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ChevronRight, CircleDot, Clock, FlaskConical, Lock, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef } from 'react';
+import { CheckCircle2, ChevronRight, CircleDot, FlaskConical, X } from 'lucide-react';
 import {
   CATEGORY_META,
   getDateKeyForEdition,
   getEditionByNumber,
-  getMsUntilNextDaily,
   ROUNDS_PER_EDITION,
   TOTAL_EDITIONS,
 } from '../data/puzzles';
@@ -36,14 +35,6 @@ function formatShortDate(dateKey: string): string {
     month: 'short',
     day: 'numeric',
   });
-}
-
-function formatCountdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds].map((v) => String(v).padStart(2, '0')).join(':');
 }
 
 const PRACTICE_CATEGORIES: Array<PuzzleCategory | 'all'> = [
@@ -87,16 +78,6 @@ export function ArchiveDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  const [msUntilNext, setMsUntilNext] = useState<number>(() => getMsUntilNextDaily());
-
-  useEffect(() => {
-    if (!open) return;
-    setMsUntilNext(getMsUntilNextDaily());
-    const id = window.setInterval(() => {
-      setMsUntilNext(getMsUntilNextDaily());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -122,7 +103,6 @@ export function ArchiveDrawer({
   }, [open]);
 
   const releasedCount = Math.max(1, Math.min(dailyEditionNumber, TOTAL_EDITIONS));
-  const upcomingCount = Math.max(0, TOTAL_EDITIONS - releasedCount);
 
   const editions = useMemo(() => {
     const completedRaw: unknown = open ? loadCompletedEditions() : {};
@@ -286,38 +266,6 @@ export function ArchiveDrawer({
                 </button>
               );
             })}
-
-            {/* Locked Upcoming Daily Edition card */}
-            <div className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/55 p-3.5 text-left">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-muted)]">
-                <Lock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-num text-xs font-semibold text-[var(--cc-ink-secondary)]">
-                    No. {String(dailyEditionNumber + 1).padStart(2, '0')} ·{' '}
-                    {formatShortDate(getDateKeyForEdition(dailyEditionNumber + 1))}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--cc-ink-secondary)]">
-                    <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Unlocks at 12:00 AM</span>
-                  </span>
-                </div>
-
-                <p className="mt-1 truncate text-sm font-semibold text-[var(--cc-ink)]">
-                  Next Daily Concoct
-                </p>
-                <p className="mt-0.5 font-mono-num text-xs text-[var(--cc-muted)]">
-                  Refreshes automatically in {formatCountdown(msUntilNext)}
-                </p>
-                {upcomingCount > 0 && (
-                  <p className="mt-1 text-[11px] text-[var(--cc-ink-secondary)]">
-                    {upcomingCount} upcoming {upcomingCount === 1 ? 'edition' : 'editions'} queued — 1 new game unlocks every day at 12:00 AM
-                  </p>
-                )}
-              </div>
-            </div>
           </div>
 
           {/* Quick launch into Practice Mode */}
