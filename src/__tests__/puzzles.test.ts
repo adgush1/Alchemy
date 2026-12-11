@@ -16,6 +16,7 @@ import type {
   LayerColorToken,
   LayerPattern,
   PuzzleCategory,
+  SpecimenIllustrationId,
 } from '../types/game';
 
 const ALL_CATEGORIES: PuzzleCategory[] = [
@@ -42,6 +43,49 @@ const VALID_PATTERNS = new Set<LayerPattern>([
   'stripes',
   'stipple',
   'crosshatch',
+]);
+
+const VALID_ILLUSTRATIONS = new Set<SpecimenIllustrationId>([
+  'house-budget',
+  'burger',
+  'clock-day',
+  'car',
+  'earth-globe',
+  'sneaker',
+  'nutella-jar',
+  'lightbulb',
+  'trash-bin',
+  'water-drop',
+  'coffee-cup',
+  'pizza-slice',
+  'hourglass',
+  'gold-ring',
+  'people-globe',
+  'avocado',
+  'oreo-cookie',
+  'egg',
+  'watermelon',
+  'banana',
+  'soda-can',
+  'fries',
+  'chocolate-bar',
+  'peanut-jar',
+  'ticket',
+  'airplane',
+  'wedding-rings',
+  'tax-ledger',
+  'smartphone',
+  'dollar-bill',
+  'jeans',
+  'golf-ball',
+  'wine-bottle',
+  'book',
+  'headphone',
+  'laptop',
+  'sleep-moon',
+  'tree-leaf',
+  'honey-jar',
+  'milk-carton',
 ]);
 
 describe('PUZZLES dataset integrity', () => {
@@ -71,7 +115,12 @@ describe('PUZZLES dataset integrity', () => {
   it('validates integer percentages summing strictly to 100 and >= 2 each', () => {
     for (const puzzle of PUZZLES) {
       expect(puzzle.title.trim().length).toBeGreaterThan(0);
+      expect(puzzle.prompt.trim().length, `Puzzle ${puzzle.id} prompt`).toBeGreaterThan(0);
       expect(puzzle.basis.trim().length).toBeGreaterThan(0);
+      expect(
+        VALID_ILLUSTRATIONS.has(puzzle.illustration),
+        `Puzzle ${puzzle.id} illustration ${puzzle.illustration}`
+      ).toBe(true);
       expect(puzzle.labNote.trim().length).toBeGreaterThan(0);
       expect(puzzle.source.trim().length).toBeGreaterThan(0);
 

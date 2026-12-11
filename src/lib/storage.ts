@@ -6,10 +6,10 @@ import type {
 } from '../types/game';
 import { createInitialGuess } from './scoring';
 
-const DAILY_PROGRESS_PREFIX = 'concoct:daily:';
-const ARCHIVE_PROGRESS_PREFIX = 'concoct:archive:';
-const COMPLETED_EDITIONS_KEY = 'concoct:completed-editions';
-const STATS_KEY = 'concoct:stats';
+const DAILY_PROGRESS_PREFIX = 'concoct:v2:daily:';
+const ARCHIVE_PROGRESS_PREFIX = 'concoct:v2:archive:';
+const COMPLETED_EDITIONS_KEY = 'concoct:v2:completed-editions';
+const STATS_KEY = 'concoct:v2:stats';
 const THEME_KEY = 'concoct:theme';
 const MUTED_KEY = 'concoct:muted';
 const MS_PER_DAY = 86_400_000;
@@ -90,6 +90,7 @@ function hydrateProgress(
 
   const draftGuesses: Record<number, number[]> = { ...base.draftGuesses };
   const lockedLayers: Record<number, boolean[]> = { ...base.lockedLayers };
+  const validResults: DailyProgress['results'] = {};
 
   puzzles.forEach((puzzle, index) => {
     const len = puzzle.ingredients.length;
@@ -110,6 +111,16 @@ function hydrateProgress(
     ) {
       lockedLayers[index] = [...candidateLocks];
     }
+
+    const candidateResult = stored.results?.[index];
+    if (
+      candidateResult &&
+      candidateResult.puzzleId === puzzle.id &&
+      Array.isArray(candidateResult.actual) &&
+      candidateResult.actual.length === len
+    ) {
+      validResults[index] = candidateResult;
+    }
   });
 
   const maxRoundIndex = Math.max(0, puzzles.length - 1);
@@ -117,6 +128,16 @@ function hydrateProgress(
     typeof stored.currentRound === 'number' && Number.isFinite(stored.currentRound)
       ? Math.max(0, Math.min(maxRoundIndex, Math.floor(stored.currentRound)))
       : 0;
+  const completedCount = Object.keys(validResults).length;
+  const storedResultsCount = Object.keys(stored.results ?? {}).length;
+  const isCompleted =
+    storedResultsCount > 0
+      ? completedCount >= puzzles.length && puzzles.length > 0
+      : Boolean(stored.completed);
+  const computedTotal = Object.values(validResults).reduce(
+    (sum, item) => sum + item.score,
+    0
+  );
 
   return {
     editionNumber,
@@ -124,12 +145,9 @@ function hydrateProgress(
     currentRound,
     draftGuesses,
     lockedLayers,
-    results: stored.results ?? {},
-    completed: Boolean(stored.completed),
-    totalScore:
-      typeof stored.totalScore === 'number' && Number.isFinite(stored.totalScore)
-        ? stored.totalScore
-        : 0,
+    results: validResults,
+    completed: isCompleted,
+    totalScore: computedTotal,
   };
 }
 

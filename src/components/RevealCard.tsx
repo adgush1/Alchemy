@@ -25,27 +25,90 @@ const TONE_CONFIG = {
     label: 'Spot on',
     badgeClass:
       'border-[var(--cc-success)]/35 bg-[var(--cc-success-bg)] text-[var(--cc-success)]',
+    sealColor: 'var(--cc-success)',
     Icon: Award,
   },
   close: {
     label: 'Close match',
     badgeClass:
       'border-[var(--cc-primary)]/35 bg-[var(--cc-primary)]/12 text-[var(--cc-primary)]',
+    sealColor: 'var(--cc-primary)',
     Icon: CheckCircle2,
   },
   warm: {
     label: 'Getting warm',
     badgeClass:
       'border-[var(--cc-warn)]/35 bg-[var(--cc-warn-bg)] text-[var(--cc-warn)]',
+    sealColor: 'var(--cc-warn)',
     Icon: Flame,
   },
   off: {
     label: 'Wayward mix',
     badgeClass:
       'border-[var(--cc-danger)]/35 bg-[var(--cc-danger-bg)] text-[var(--cc-danger)]',
+    sealColor: 'var(--cc-danger)',
     Icon: AlertCircle,
   },
 } as const;
+
+function ArchivalPurityStamp({
+  score,
+  sealColor,
+}: {
+  score: number;
+  sealColor: string;
+}) {
+  return (
+    <div
+      className="relative inline-flex h-[58px] w-[58px] shrink-0 items-center justify-center"
+      style={{ color: sealColor }}
+      aria-hidden="true"
+    >
+      <svg
+        width="58"
+        height="58"
+        viewBox="0 0 58 58"
+        fill="none"
+        className="ui-badge-pop h-full w-full"
+      >
+        {/* Subtle ink wash inside seal */}
+        <circle cx="29" cy="29" r="25.5" fill="currentColor" fillOpacity="0.09" />
+        {/* Outer double-ringed apothecary stamp */}
+        <circle
+          cx="29"
+          cy="29"
+          r="26"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeDasharray="2.5 2.5"
+        />
+        <circle
+          cx="29"
+          cy="29"
+          r="22.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+        <circle
+          cx="29"
+          cy="29"
+          r="19"
+          stroke="currentColor"
+          strokeWidth="0.75"
+          strokeOpacity="0.45"
+        />
+        {/* Cardinal apothecary register ticks */}
+        <line x1="29" y1="3" x2="29" y2="6.5" stroke="currentColor" strokeWidth="1.25" />
+        <line x1="29" y1="51.5" x2="29" y2="55" stroke="currentColor" strokeWidth="1.25" />
+        <line x1="3" y1="29" x2="6.5" y2="29" stroke="currentColor" strokeWidth="1.25" />
+        <line x1="51.5" y1="29" x2="55" y2="29" stroke="currentColor" strokeWidth="1.25" />
+      </svg>
+      <span className="font-mono-num absolute inset-0 flex items-center justify-center text-[19px] font-semibold leading-none text-[var(--cc-ink)]">
+        {score}
+      </span>
+    </div>
+  );
+}
 
 export function RevealCard({
   puzzle,
@@ -57,7 +120,7 @@ export function RevealCard({
   onViewReport,
 }: RevealCardProps) {
   const tone = getScoreTone(score);
-  const { label, badgeClass, Icon } = TONE_CONFIG[tone];
+  const { label, badgeClass, sealColor, Icon } = TONE_CONFIG[tone];
 
   const isPractice = mode === 'practice';
   const showReportCta = !isPractice && (isEditionComplete || !hasNextRound);
@@ -68,16 +131,16 @@ export function RevealCard({
       className="ui-stagger-item rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)] p-4 shadow-[var(--cc-shadow-card)] sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cc-border)] pb-3.5">
-        <div className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-[var(--cc-ink-secondary)]">
-            Purity
-          </span>
-          <span className="font-mono-num text-2xl font-semibold text-[var(--cc-ink)] sm:text-[28px]">
-            {score}
-          </span>
-          <span className="font-mono-num text-sm text-[var(--cc-muted)]">
-            / 100
-          </span>
+        <div className="flex items-center gap-3">
+          <ArchivalPurityStamp score={score} sealColor={sealColor} />
+          <div className="flex flex-col">
+            <span className="text-sm font-semibold text-[var(--cc-ink)]">
+              Purity Score
+            </span>
+            <span className="font-mono-num text-xs text-[var(--cc-muted)]">
+              <span className="sr-only">{score} </span>out of 100
+            </span>
+          </div>
         </div>
 
         <span

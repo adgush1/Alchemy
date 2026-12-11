@@ -2,11 +2,13 @@ import { BarChart3, HelpCircle, Moon, Sun, Volume2, VolumeX } from 'lucide-react
 import type { GameMode, ThemeMode } from '../types/game';
 
 export interface HeaderProps {
+  screen: 'home' | 'play';
   mode: GameMode;
   editionNumber: number;
   dateKey: string;
   muted: boolean;
   theme: ThemeMode;
+  onGoHome: () => void;
   onChangeMode: (mode: GameMode) => void;
   onOpenArchive: () => void;
   onOpenHowToPlay: () => void;
@@ -25,11 +27,13 @@ function formatDisplayDate(dateKey: string): string {
 }
 
 export function Header({
+  screen,
   mode,
   editionNumber,
   dateKey,
   muted,
   theme,
+  onGoHome,
   onChangeMode,
   onOpenArchive,
   onOpenHowToPlay,
@@ -64,74 +68,84 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-canvas)]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
-        {/* Brand mark + wordmark + inline edition metadata */}
+        {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
         <div className="flex min-w-0 items-center gap-2.5">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 28 28"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0 text-[var(--cc-ink)]"
+          <button
+            type="button"
+            onClick={onGoHome}
+            aria-label="Concoct home"
+            className="ui-press -ml-1.5 inline-flex min-h-[40px] items-center gap-2.5 rounded-[10px] px-1.5 py-1 text-left hover:bg-[var(--cc-surface-subtle)]"
           >
-            {/* Copper stopper collar */}
-            <rect
-              x="10.5"
-              y="3"
-              width="7"
-              height="2.5"
-              rx="1"
-              fill="var(--cc-copper)"
-            />
-            {/* Borosilicate round-bottom flask outline */}
-            <path
-              d="M11.5 5.5V10.4L6.1 19.3C5.2 20.8 6.3 22.8 8.1 22.8H19.9C21.7 22.8 22.8 20.8 21.9 19.3L16.5 10.4V5.5"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {/* Liquid layer inside flask */}
-            <path
-              d="M8.7 16.5H19.3L20.8 19C21.3 19.8 20.7 20.9 19.7 20.9H8.3C7.3 20.9 6.7 19.8 7.2 19L8.7 16.5Z"
-              fill="var(--cc-primary)"
-              opacity="0.88"
-            />
-            {/* Graduation tick marks */}
-            <line
-              x1="12.5"
-              y1="9"
-              x2="14.5"
-              y2="9"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <line
-              x1="11.2"
-              y1="13"
-              x2="13.8"
-              y2="13"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          </svg>
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 28 28"
+              fill="none"
+              aria-hidden="true"
+              className="shrink-0 text-[var(--cc-ink)]"
+            >
+              {/* Copper stopper collar */}
+              <rect
+                x="10.5"
+                y="3"
+                width="7"
+                height="2.5"
+                rx="1"
+                fill="var(--cc-copper)"
+              />
+              {/* Borosilicate round-bottom flask outline */}
+              <path
+                d="M11.5 5.5V10.4L6.1 19.3C5.2 20.8 6.3 22.8 8.1 22.8H19.9C21.7 22.8 22.8 20.8 21.9 19.3L16.5 10.4V5.5"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Liquid layer inside flask */}
+              <path
+                d="M8.7 16.5H19.3L20.8 19C21.3 19.8 20.7 20.9 19.7 20.9H8.3C7.3 20.9 6.7 19.8 7.2 19L8.7 16.5Z"
+                fill="var(--cc-primary)"
+                opacity="0.88"
+              />
+              {/* Graduation tick marks */}
+              <line
+                x1="12.5"
+                y1="9"
+                x2="14.5"
+                y2="9"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <line
+                x1="11.2"
+                y1="13"
+                x2="13.8"
+                y2="13"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
 
-          <div className="flex min-w-0 items-baseline gap-2.5">
             <span className="font-display text-xl font-semibold text-[var(--cc-ink)] sm:text-[22px]">
               Concoct
             </span>
-            <span
-              className="hidden truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:inline"
-              title={metaLabel}
-            >
-              {metaLabel}
-            </span>
-            <span className="truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:hidden">
-              {compactMetaLabel}
-            </span>
-          </div>
+          </button>
+
+          {screen === 'play' && (
+            <>
+              <span
+                className="hidden truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:inline"
+                title={metaLabel}
+              >
+                {metaLabel}
+              </span>
+              <span className="truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:hidden">
+                {compactMetaLabel}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Mode switcher: single-row on md+, clean second row on mobile 375px */}
@@ -147,7 +161,7 @@ export function Header({
                 { id: 'practice', label: 'Practice' },
               ] as const
             ).map((item) => {
-              const isActive = mode === item.id;
+              const isActive = screen === 'play' && mode === item.id;
               return (
                 <button
                   key={item.id}

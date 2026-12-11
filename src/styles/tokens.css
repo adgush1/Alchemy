@@ -58,9 +58,16 @@
   --cc-pigment-slate: oklch(56% 0.032 230);
   --cc-pigment-slate-ink: oklch(98% 0.004 230);
 
-  /* Shadows */
+  /* Shadows & Canvas Atmosphere */
   --cc-shadow-card: 0 8px 28px -8px oklch(24% 0.02 65 / 0.09);
   --cc-shadow-modal: 0 24px 64px -16px oklch(20% 0.02 60 / 0.22);
+  --cc-grain-opacity: 0.035;
+  --cc-vignette: radial-gradient(
+    ellipse 90% 78% at 50% 22%,
+    oklch(99.2% 0.006 86 / 0.55) 0%,
+    transparent 58%,
+    oklch(88% 0.02 74 / 0.36) 100%
+  );
 
   /* Motion Contract */
   --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -124,6 +131,13 @@
 
   --cc-shadow-card: 0 12px 32px -10px oklch(4% 0.01 250 / 0.55);
   --cc-shadow-modal: 0 28px 72px -16px oklch(3% 0.01 250 / 0.75);
+  --cc-grain-opacity: 0.045;
+  --cc-vignette: radial-gradient(
+    ellipse 90% 78% at 50% 22%,
+    oklch(20% 0.02 248 / 0.48) 0%,
+    transparent 58%,
+    oklch(8% 0.014 252 / 0.58) 100%
+  );
 
   --ui-shimmer-base: oklch(24% 0.015 250 / 0.65);
   --ui-shimmer-highlight: oklch(36% 0.018 250 / 0.75);

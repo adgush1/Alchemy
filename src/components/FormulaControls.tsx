@@ -1,5 +1,5 @@
 import React, { useId, useMemo } from 'react';
-import { ArrowRight, Check, Lock, Minus, Plus, Unlock } from 'lucide-react';
+import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
 import type { Ingredient, LayerPattern } from '../types/game';
 
 export interface FormulaControlsProps {
@@ -8,7 +8,7 @@ export interface FormulaControlsProps {
   actual?: number[];
   revealed: boolean;
   locked: boolean[];
-  onNudge: (index: number, delta: number) => void;
+  activeDivider?: number | null;
   onToggleLock: (index: number) => void;
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
@@ -123,36 +123,36 @@ const IngredientSwatch: React.FC<{
   uid: string;
 }> = ({ color, pattern, uid }) => (
   <svg
-    width="26"
-    height="26"
-    viewBox="0 0 26 26"
+    width="28"
+    height="28"
+    viewBox="0 0 28 28"
     aria-hidden="true"
-    className="shrink-0 rounded-[6px]"
+    className="shrink-0 rounded-[7px]"
   >
     <rect
       x="0"
       y="0"
-      width="26"
-      height="26"
-      rx="6"
+      width="28"
+      height="28"
+      rx="7"
       fill={`var(--cc-pigment-${color})`}
     />
     {pattern !== 'solid' && (
       <rect
         x="0"
         y="0"
-        width="26"
-        height="26"
-        rx="6"
+        width="28"
+        height="28"
+        rx="7"
         fill={`url(#${uid}-sw-${pattern})`}
       />
     )}
     <rect
       x="0.5"
       y="0.5"
-      width="25"
-      height="25"
-      rx="5.5"
+      width="27"
+      height="27"
+      rx="6.5"
       fill="none"
       stroke="var(--cc-ink)"
       strokeOpacity="0.14"
@@ -166,7 +166,7 @@ export const FormulaControls: React.FC<FormulaControlsProps> = ({
   actual,
   revealed,
   locked,
-  onNudge,
+  activeDivider = null,
   onToggleLock,
   hoveredIndex,
   onHoverIndex,
@@ -180,216 +180,179 @@ export const FormulaControls: React.FC<FormulaControlsProps> = ({
     [ingredients, locked],
   );
 
-  const lockedSum = useMemo(
-    () =>
-      ingredients.reduce(
-        (sum, _, i) => sum + (locked[i] ? (guess[i] ?? 0) : 0),
-        0,
-      ),
-    [ingredients, locked, guess],
-  );
-
-  const maxAvailable = 100 - lockedSum;
-
   return (
-    <div
-      className="relative flex flex-col gap-2.5"
-      role="list"
-      aria-label="Formula ingredients"
-    >
+    <div className="relative">
       <SwatchPatternDefs uid={uid} />
 
-      {ingredients.map((ing, i) => {
-        const currentPct = guess[i] ?? 0;
-        const actualPct = actual?.[i];
-        const isLocked = Boolean(locked[i]);
-        const isHovered = hoveredIndex === i;
+      <div
+        role="list"
+        aria-label="Formula ingredients"
+        className="divide-y divide-[var(--cc-border)] overflow-hidden rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)]"
+      >
+        {ingredients.map((ing, i) => {
+          const currentPct = guess[i] ?? 0;
+          const actualPct = actual?.[i];
+          const isLocked = Boolean(locked[i]);
+          const isHovered = hoveredIndex === i;
+          const isTouchedByDivider =
+            !revealed &&
+            activeDivider !== null &&
+            activeDivider !== undefined &&
+            (activeDivider === i || activeDivider + 1 === i);
 
-        const canDecrease = !isLocked && unlockedCount >= 2 && currentPct > 0;
-        const canIncrease =
-          !isLocked && unlockedCount >= 2 && currentPct < maxAvailable;
-        const canToggleLock = isLocked || unlockedCount > 2;
+          const canToggleLock = isLocked || unlockedCount > 2;
 
-        const deltaInfo =
-          revealed && actualPct !== undefined
-            ? getDeltaStyle(currentPct - actualPct)
-            : null;
+          const deltaInfo =
+            revealed && actualPct !== undefined
+              ? getDeltaStyle(currentPct - actualPct)
+              : null;
 
-        return (
-          <div
-            key={ing.id}
-            role="listitem"
-            onMouseEnter={() => onHoverIndex(i)}
-            onMouseLeave={() => onHoverIndex(null)}
-            onFocus={() => onHoverIndex(i)}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                onHoverIndex(null);
-              }
-            }}
-            style={
-              {
-                '--stagger-i': i,
-                backgroundColor: isHovered
-                  ? 'var(--cc-surface-raised)'
-                  : 'var(--cc-surface)',
-                borderColor: isHovered
-                  ? 'var(--cc-copper)'
-                  : isLocked && !revealed
-                    ? 'var(--cc-border-strong)'
-                    : 'var(--cc-border)',
-              } as React.CSSProperties
-            }
-            className="ui-stagger-item flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[12px] border px-3 py-2.5 transition-[border-color,background-color] duration-150"
-          >
-            {/* Left: Swatch + Name + Descriptor */}
-            <div className="flex min-w-[160px] flex-1 items-start gap-3">
-              <div className="mt-0.5 shrink-0">
-                <IngredientSwatch
-                  color={ing.color}
-                  pattern={ing.pattern}
-                  uid={uid}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="text-[14px] font-semibold leading-snug [overflow-wrap:anywhere] sm:text-[15px]"
-                    style={{ color: 'var(--cc-ink)' }}
-                  >
-                    {ing.name}
-                  </span>
-                </div>
-                <p
-                  className="text-[12.5px] leading-snug [overflow-wrap:anywhere]"
-                  style={{ color: 'var(--cc-muted)' }}
-                >
-                  {ing.descriptor}
-                </p>
-              </div>
-            </div>
-
-            {/* Right: Controls (before reveal) or Comparison + Delta (after reveal) */}
-            {!revealed ? (
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onNudge(i, -1)}
-                  disabled={!canDecrease}
-                  aria-label={`Decrease ${ing.name} by 1%`}
-                  className="ui-press flex h-11 w-11 items-center justify-center rounded-[10px] border transition-[background-color,border-color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    backgroundColor: 'var(--cc-surface-subtle)',
-                    borderColor: 'var(--cc-border)',
-                    color: 'var(--cc-ink)',
-                  }}
-                >
-                  <Minus size={16} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-
-                <span
-                  className="font-mono-num min-w-[3.25rem] text-center text-[15px] font-semibold"
-                  style={{ color: 'var(--cc-ink)' }}
-                >
-                  {currentPct}%
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => onNudge(i, 1)}
-                  disabled={!canIncrease}
-                  aria-label={`Increase ${ing.name} by 1%`}
-                  className="ui-press flex h-11 w-11 items-center justify-center rounded-[10px] border transition-[background-color,border-color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    backgroundColor: 'var(--cc-surface-subtle)',
-                    borderColor: 'var(--cc-border)',
-                    color: 'var(--cc-ink)',
-                  }}
-                >
-                  <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onToggleLock(i)}
-                  disabled={!canToggleLock}
-                  aria-pressed={isLocked}
-                  aria-label={
-                    !canToggleLock
-                      ? `Cannot lock ${ing.name}; at least two layers must remain unlocked`
-                      : isLocked
-                        ? `Unlock ${ing.name}`
-                        : `Lock ${ing.name}`
-                  }
-                  title={
-                    !canToggleLock
-                      ? 'At least two layers must remain unlocked to balance 100%'
-                      : isLocked
-                        ? `Unlock ${ing.name}`
-                        : `Lock ${ing.name} proportion`
-                  }
-                  className="ui-press ml-0.5 flex h-11 w-11 items-center justify-center rounded-[10px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{
-                    backgroundColor: isLocked
-                      ? 'var(--cc-copper-soft)'
+          return (
+            <div
+              key={ing.id}
+              role="listitem"
+              onMouseEnter={() => onHoverIndex(i)}
+              onMouseLeave={() => onHoverIndex(null)}
+              onFocus={() => onHoverIndex(i)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  onHoverIndex(null);
+                }
+              }}
+              style={
+                {
+                  '--stagger-i': i,
+                  backgroundColor:
+                    isHovered || isTouchedByDivider
+                      ? 'var(--cc-surface-raised)'
                       : 'transparent',
-                    borderColor: isLocked
-                      ? 'var(--cc-copper)'
-                      : 'var(--cc-border)',
-                    color: isLocked ? 'var(--cc-copper)' : 'var(--cc-muted)',
-                  }}
-                >
-                  {isLocked ? (
-                    <Lock size={16} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <Unlock size={16} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                </button>
+                } as React.CSSProperties
+              }
+              className="ui-stagger-item flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5 transition-[background-color] duration-150"
+            >
+              {/* Left: Swatch + Name + Descriptor */}
+              <div className="flex min-w-[160px] flex-1 items-start gap-3">
+                <div className="mt-0.5 shrink-0">
+                  <IngredientSwatch
+                    color={ing.color}
+                    pattern={ing.pattern}
+                    uid={uid}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="text-[14px] font-semibold leading-snug [overflow-wrap:anywhere] sm:text-[15px]"
+                      style={{ color: 'var(--cc-ink)' }}
+                    >
+                      {ing.name}
+                    </span>
+                  </div>
+                  <p
+                    className="text-[12.5px] leading-snug [overflow-wrap:anywhere]"
+                    style={{ color: 'var(--cc-muted)' }}
+                  >
+                    {ing.descriptor}
+                  </p>
+                </div>
               </div>
-            ) : (
-              <div className="ml-auto flex shrink-0 items-center gap-2.5">
-                <div className="flex items-center gap-1.5 text-[13px]">
-                  <span style={{ color: 'var(--cc-muted)' }}>Your</span>
+
+              {/* Right: Expressive readout + Lock pin (before reveal) or Comparison + Delta (after reveal) */}
+              {!revealed ? (
+                <div className="ml-auto flex shrink-0 items-center gap-2">
                   <span
-                    className="font-mono-num font-semibold"
-                    style={{ color: 'var(--cc-ink-secondary)' }}
+                    className="font-mono-num min-w-[3.25rem] text-right text-lg font-semibold transition-[color] duration-150"
+                    style={{
+                      color: isTouchedByDivider
+                        ? 'var(--cc-copper)'
+                        : 'var(--cc-ink)',
+                    }}
                   >
                     {currentPct}%
                   </span>
-                  <ArrowRight
-                    size={13}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                    style={{ color: 'var(--cc-muted)' }}
-                  />
-                  <span style={{ color: 'var(--cc-muted)' }}>True</span>
-                  <span
-                    className="font-mono-num font-semibold"
-                    style={{ color: 'var(--cc-ink)' }}
-                  >
-                    {actualPct ?? '—'}%
-                  </span>
-                </div>
 
-                {deltaInfo && (
-                  <span
-                    className="ui-badge-pop font-mono-num inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-xs font-semibold"
+                  <button
+                    type="button"
+                    onClick={() => onToggleLock(i)}
+                    disabled={!canToggleLock}
+                    aria-pressed={isLocked}
+                    aria-label={
+                      !canToggleLock
+                        ? `Cannot lock ${ing.name}; at least two layers must remain unlocked`
+                        : isLocked
+                          ? `Unlock ${ing.name}`
+                          : `Lock ${ing.name}`
+                    }
+                    title={
+                      !canToggleLock
+                        ? 'At least two layers must remain unlocked to balance 100%'
+                        : isLocked
+                          ? `Unlock ${ing.name}`
+                          : `Lock ${ing.name} proportion`
+                    }
+                    className="ui-press flex h-11 w-11 items-center justify-center rounded-[10px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
                     style={{
-                      backgroundColor: deltaInfo.bg,
-                      color: deltaInfo.fg,
+                      backgroundColor: isLocked
+                        ? 'var(--cc-copper-soft)'
+                        : 'transparent',
+                      borderColor: isLocked
+                        ? 'var(--cc-copper)'
+                        : 'var(--cc-border)',
+                      color: isLocked ? 'var(--cc-copper)' : 'var(--cc-muted)',
                     }}
                   >
-                    {deltaInfo.isExact && (
-                      <Check size={12} strokeWidth={2} aria-hidden="true" />
+                    {isLocked ? (
+                      <Lock size={16} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Unlock size={16} strokeWidth={1.75} aria-hidden="true" />
                     )}
-                    {deltaInfo.label}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+                  </button>
+                </div>
+              ) : (
+                <div className="ml-auto flex shrink-0 items-center gap-2.5">
+                  <div className="flex items-center gap-1.5 text-[13px]">
+                    <span style={{ color: 'var(--cc-muted)' }}>Your</span>
+                    <span
+                      className="font-mono-num font-semibold"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      {currentPct}%
+                    </span>
+                    <ArrowRight
+                      size={13}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      style={{ color: 'var(--cc-muted)' }}
+                    />
+                    <span style={{ color: 'var(--cc-muted)' }}>True</span>
+                    <span
+                      className="font-mono-num font-semibold"
+                      style={{ color: 'var(--cc-ink)' }}
+                    >
+                      {actualPct ?? '—'}%
+                    </span>
+                  </div>
+
+                  {deltaInfo && (
+                    <span
+                      className="ui-badge-pop font-mono-num inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-xs font-semibold"
+                      style={{
+                        backgroundColor: deltaInfo.bg,
+                        color: deltaInfo.fg,
+                      }}
+                    >
+                      {deltaInfo.isExact && (
+                        <Check size={12} strokeWidth={2} aria-hidden="true" />
+                      )}
+                      {deltaInfo.label}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

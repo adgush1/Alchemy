@@ -7,7 +7,13 @@ import {
   TOTAL_EDITIONS,
 } from '../data/puzzles';
 import { loadArchiveProgress, loadCompletedEditions } from '../lib/storage';
-import type { GameMode, Puzzle, PuzzleCategory } from '../types/game';
+import { SpecimenIllustration } from './SpecimenIllustration';
+import type {
+  GameMode,
+  Puzzle,
+  PuzzleCategory,
+  SpecimenIllustrationId,
+} from '../types/game';
 
 export interface ArchiveDrawerProps {
   open: boolean;
@@ -104,6 +110,8 @@ export function ArchiveDrawer({
       return {
         editionNumber,
         firstTitle: puzzles[0]?.title ?? `Edition ${editionNumber}`,
+        firstIllustration: (puzzles[0]?.illustration ??
+          'nutella-jar') as SpecimenIllustrationId,
         previewNames: puzzles.slice(1, 3).map((p: Puzzle) => p.title),
         isToday: editionNumber === dailyEditionNumber,
         isCompleted,
@@ -162,12 +170,16 @@ export function ArchiveDrawer({
                     onSelectEdition(ed.editionNumber);
                     onClose();
                   }}
-                  className={`ui-press flex w-full items-center justify-between gap-3 rounded-[14px] border p-3.5 text-left ${
+                  className={`ui-press flex w-full items-center gap-3 rounded-[14px] border p-3.5 text-left ${
                     isSelected
                       ? 'border-[var(--cc-copper)] bg-[var(--cc-copper-soft)]'
                       : 'border-[var(--cc-border)] bg-[var(--cc-surface-raised)] hover:border-[var(--cc-border-strong)]'
                   }`}
                 >
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] p-1.5">
+                    <SpecimenIllustration id={ed.firstIllustration} size={36} />
+                  </div>
+
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono-num text-xs font-semibold text-[var(--cc-ink-secondary)]">
