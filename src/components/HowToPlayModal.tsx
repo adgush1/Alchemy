@@ -4,6 +4,7 @@ import { FlaskConical, Lock, SlidersVertical, X } from 'lucide-react';
 export interface HowToPlayModalProps {
   open: boolean;
   onClose: () => void;
+  onConfirm?: () => void;
 }
 
 const STEPS = [
@@ -27,7 +28,7 @@ const STEPS = [
   },
 ] as const;
 
-export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
+export function HowToPlayModal({ open, onClose, onConfirm }: HowToPlayModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -211,7 +212,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
 
         <button
           type="button"
-          onClick={onClose}
+          onClick={onConfirm ?? onClose}
           className="ui-press mt-5 flex min-h-[46px] w-full items-center justify-center rounded-[12px] bg-[var(--cc-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
         >
           Start Pouring

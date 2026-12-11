@@ -7,7 +7,7 @@ import {
   type ResolvedIngredientVisual,
 } from '../lib/materialVisuals';
 import { redistributeLayers } from '../lib/scoring';
-import { playTickSound } from '../lib/audio';
+import { playCaliperGrab, playTickSound } from '../lib/audio';
 
 export interface ConcoctVesselProps {
   ingredients: Ingredient[];
@@ -1051,7 +1051,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     );
     if (!arraysEqual(next, prevGuess)) {
       onChangeGuess(next);
-      playTickSound(muted);
+      playTickSound(muted, clampedTarget);
     }
     return next;
   };
@@ -1065,6 +1065,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     e.stopPropagation();
 
     onFirstInteract?.();
+    playCaliperGrab(true, muted);
     e.currentTarget.setPointerCapture(e.pointerId);
 
     const now = performance.now();
@@ -1131,6 +1132,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const finishPointerDrag = (dividerIdx: number) => {
     const session = dragSessionRef.current;
     if (!session || session.divider !== dividerIdx) return;
+    playCaliperGrab(false, muted);
     dragSessionRef.current = null;
     setDraggingDivider(null);
     wavePhysicsRef.current.dragging = false;

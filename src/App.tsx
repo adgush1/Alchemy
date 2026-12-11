@@ -26,9 +26,15 @@ import {
   saveTheme,
 } from './lib/storage';
 import {
+  initAudioUnlock,
+  playButtonClick,
   playCompleteChord,
   playLockSound,
+  playModalSound,
   playPourRevealSound,
+  playTabSelect,
+  playToggleSound,
+  setAudioMuted,
 } from './lib/audio';
 import { AmbientLabScene } from './components/AmbientLabScene';
 import { ConcoctVessel } from './components/ConcoctVessel';
@@ -50,6 +56,15 @@ import type {
   RoundResult,
   ThemeMode,
 } from './types/game';
+
+const PRACTICE_CATEGORY_ORDER: Array<PuzzleCategory | 'all'> = [
+  'all',
+  'food',
+  'materials',
+  'earth',
+  'money',
+  'life',
+];
 
 function sumResultsScore(results: Record<number, RoundResult>): number {
   return Object.values(results).reduce((acc, item) => acc + item.score, 0);
@@ -124,6 +139,13 @@ export function App() {
     saveTheme(theme);
   }, [theme]);
 
+  // Unlock Web Audio on first user gesture and keep global mute synced
+  useEffect(() => initAudioUnlock(), []);
+
+  useEffect(() => {
+    setAudioMuted(muted);
+  }, [muted]);
+
   const announce = useCallback((message: string) => {
     setAnnouncement('');
     window.requestAnimationFrame(() => {
@@ -170,15 +192,19 @@ export function App() {
   }, [daily, announce]);
 
   const handleToggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    const next: ThemeMode = theme === 'light' ? 'dark' : 'light';
+    playToggleSound(next === 'light', muted);
+    setTheme(next);
   };
 
   const handleToggleMute = () => {
-    setMuted((prev) => {
-      const next = !prev;
-      saveMuted(next);
-      return next;
-    });
+    const next = !muted;
+    saveMuted(next);
+    setAudioMuted(next);
+    if (!next) {
+      playToggleSound(true, false);
+    }
+    setMuted(next);
   };
 
   // Active edition context
@@ -356,6 +382,7 @@ export function App() {
 
   const handleSelectRound = (roundIndex: number) => {
     if (mode === 'practice') return;
+    playTabSelect(muted, roundIndex);
     setHoveredIndex(null);
     setActiveDivider(null);
     commitProgress({
@@ -383,6 +410,7 @@ export function App() {
   );
 
   const handleNextSpecimen = () => {
+    playButtonClick(muted, 'primary');
     setHoveredIndex(null);
     setActiveDivider(null);
     if (mode === 'practice') {
@@ -424,6 +452,8 @@ export function App() {
     if (editionNumber > daily.editionNumber) {
       return;
     }
+    playButtonClick(muted, 'primary');
+    setArchiveOpen(false);
     if (editionNumber === daily.editionNumber) {
       setMode('daily');
       setScreen('play');
@@ -440,14 +470,29 @@ export function App() {
     setActiveDivider(null);
   };
 
-  const handleLaunchPractice = (category: PuzzleCategory | 'all') => {
+  const launchPractice = (category: PuzzleCategory | 'all') => {
     setMode('practice');
     setScreen('play');
     resetPracticeTo(category, 0, false);
     setPracticeCount(1);
   };
 
+  const handleLaunchPractice = (category: PuzzleCategory | 'all') => {
+    const pitchStep = Math.max(0, PRACTICE_CATEGORY_ORDER.indexOf(category));
+    playTabSelect(muted, pitchStep);
+    setArchiveOpen(false);
+    launchPractice(category);
+  };
+
+  const handleChangePracticeCategory = (category: PuzzleCategory | 'all') => {
+    const pitchStep = Math.max(0, PRACTICE_CATEGORY_ORDER.indexOf(category));
+    playTabSelect(muted, pitchStep);
+    resetPracticeTo(category, 0, false);
+  };
+
   const handleChangeMode = (nextMode: GameMode) => {
+    const pitchStep = nextMode === 'daily' ? 0 : nextMode === 'archive' ? 1 : 2;
+    playTabSelect(muted, pitchStep);
     setHoveredIndex(null);
     setActiveDivider(null);
     setMode(nextMode);
@@ -455,6 +500,7 @@ export function App() {
   };
 
   const handleGoHome = () => {
+    playButtonClick(muted, 'soft');
     setHoveredIndex(null);
     setActiveDivider(null);
     setScreen('home');
@@ -488,9 +534,18 @@ export function App() {
           theme={theme}
           onGoHome={handleGoHome}
           onChangeMode={handleChangeMode}
-          onOpenArchive={() => setArchiveOpen(true)}
-          onOpenHowToPlay={() => setHowToPlayOpen(true)}
-          onOpenStats={() => setStatsOpen(true)}
+          onOpenArchive={() => {
+            playModalSound(true, muted);
+            setArchiveOpen(true);
+          }}
+          onOpenHowToPlay={() => {
+            playModalSound(true, muted);
+            setHowToPlayOpen(true);
+          }}
+          onOpenStats={() => {
+            playModalSound(true, muted);
+            setStatsOpen(true);
+          }}
           onToggleMute={handleToggleMute}
           onToggleTheme={handleToggleTheme}
         />
@@ -502,15 +557,26 @@ export function App() {
             dailyProgress={dailyProgress}
             stats={stats}
             onStartDaily={() => {
+              playButtonClick(muted, 'primary');
               setMode('daily');
               setScreen('play');
               setHoveredIndex(null);
               setActiveDivider(null);
             }}
-            onOpenArchive={() => setArchiveOpen(true)}
-            onStartPractice={() => handleLaunchPractice('all')}
-            onOpenHowToPlay={() => setHowToPlayOpen(true)}
+            onOpenArchive={() => {
+              playModalSound(true, muted);
+              setArchiveOpen(true);
+            }}
+            onStartPractice={() => {
+              playButtonClick(muted, 'secondary');
+              launchPractice('all');
+            }}
+            onOpenHowToPlay={() => {
+              playModalSound(true, muted);
+              setHowToPlayOpen(true);
+            }}
             onOpenSummary={() => {
+              playModalSound(true, muted);
               setMode('daily');
               setSummaryOpen(true);
             }}
@@ -525,9 +591,12 @@ export function App() {
                 completed={activeProgress.completed}
                 totalScore={activeProgress.totalScore}
                 onSelectRound={handleSelectRound}
-                onOpenSummary={() => setSummaryOpen(true)}
+                onOpenSummary={() => {
+                  playModalSound(true, muted);
+                  setSummaryOpen(true);
+                }}
                 practiceCategory={practiceCategory}
-                onChangePracticeCategory={(cat) => resetPracticeTo(cat, 0, false)}
+                onChangePracticeCategory={handleChangePracticeCategory}
                 practiceScore={practiceResult?.score ?? null}
                 practiceCount={practiceCount}
               />
@@ -613,7 +682,10 @@ export function App() {
                         isEditionComplete={activeProgress.completed}
                         hasNextRound={hasNextUnrevealed}
                         onNext={handleNextSpecimen}
-                        onViewReport={() => setSummaryOpen(true)}
+                        onViewReport={() => {
+                          playModalSound(true, muted);
+                          setSummaryOpen(true);
+                        }}
                       />
                     )
                   )}
@@ -633,14 +705,21 @@ export function App() {
           open={summaryOpen}
           mode={mode}
           theme={theme}
+          muted={muted}
           editionNumber={activeEditionNumber}
           dateKey={activeDateKey}
           puzzles={activeEditionPuzzles}
           results={activeProgress.results}
           totalScore={activeProgress.totalScore}
           stats={stats}
-          onClose={() => setSummaryOpen(false)}
-          onInspectRound={handleSelectRound}
+          onClose={() => {
+            playModalSound(false, muted);
+            setSummaryOpen(false);
+          }}
+          onInspectRound={(idx) => {
+            setSummaryOpen(false);
+            handleSelectRound(idx);
+          }}
           onAnnounce={announce}
         />
 
@@ -650,20 +729,33 @@ export function App() {
           activeEditionNumber={archiveEditionNumber}
           dailyEditionNumber={daily.editionNumber}
           dailyProgress={dailyProgress}
-          onClose={() => setArchiveOpen(false)}
+          onClose={() => {
+            playModalSound(false, muted);
+            setArchiveOpen(false);
+          }}
           onSelectEdition={handleSelectArchiveEdition}
           onLaunchPractice={handleLaunchPractice}
         />
 
         <HowToPlayModal
           open={howToPlayOpen}
-          onClose={() => setHowToPlayOpen(false)}
+          onClose={() => {
+            playModalSound(false, muted);
+            setHowToPlayOpen(false);
+          }}
+          onConfirm={() => {
+            playButtonClick(muted, 'primary');
+            setHowToPlayOpen(false);
+          }}
         />
 
         <StatsModal
           open={statsOpen}
           stats={stats}
-          onClose={() => setStatsOpen(false)}
+          onClose={() => {
+            playModalSound(false, muted);
+            setStatsOpen(false);
+          }}
         />
       </div>
     </div>

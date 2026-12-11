@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Clock, Copy, Download, Flame, X } from 'lucide-react';
 import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
+import { playButtonClick, playSuccessPing } from '../lib/audio';
 import { resolvePuzzleVisuals } from '../lib/materialVisuals';
 import { formatShareText, getRankTier } from '../lib/scoring';
 import { downloadLabCard } from '../lib/shareCard';
@@ -16,6 +17,7 @@ export interface SummaryModalProps {
   open: boolean;
   mode: GameMode;
   theme: ThemeMode;
+  muted: boolean;
   editionNumber: number;
   dateKey: string;
   puzzles: Puzzle[];
@@ -105,6 +107,7 @@ export function SummaryModal({
   open,
   mode,
   theme,
+  muted,
   editionNumber,
   dateKey,
   puzzles,
@@ -168,6 +171,7 @@ export function SummaryModal({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      playSuccessPing(muted);
       onAnnounce('Edition results copied to clipboard.');
     } catch {
       const textarea = document.createElement('textarea');
@@ -180,12 +184,14 @@ export function SummaryModal({
       document.execCommand('copy');
       document.body.removeChild(textarea);
       setCopied(true);
+      playSuccessPing(muted);
       onAnnounce('Edition results copied to clipboard.');
     }
   };
 
   const handleDownloadCard = async () => {
     if (exporting) return;
+    playButtonClick(muted, 'secondary');
     setExporting(true);
     try {
       await downloadLabCard({
@@ -197,6 +203,7 @@ export function SummaryModal({
         puzzles,
         theme,
       });
+      playSuccessPing(muted);
       onAnnounce('Lab Card PNG downloaded.');
     } finally {
       setExporting(false);
@@ -287,7 +294,6 @@ export function SummaryModal({
                   type="button"
                   onClick={() => {
                     onInspectRound(idx);
-                    onClose();
                   }}
                   className="ui-press block w-full rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3 py-1.5 text-left hover:border-[var(--cc-border-strong)]"
                 >

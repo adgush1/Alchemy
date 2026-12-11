@@ -213,7 +213,6 @@ export function ArchiveDrawer({
                   type="button"
                   onClick={() => {
                     onSelectEdition(ed.editionNumber);
-                    onClose();
                   }}
                   className={`ui-press flex w-full items-center gap-3 rounded-[14px] border p-3.5 text-left ${
                     isSelected
@@ -345,7 +344,6 @@ export function ArchiveDrawer({
                     type="button"
                     onClick={() => {
                       onLaunchPractice(cat);
-                      onClose();
                     }}
                     className="ui-press min-h-[38px] rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
                   >
