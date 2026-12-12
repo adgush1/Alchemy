@@ -23,6 +23,7 @@ export interface ConcoctVesselProps {
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
   onActiveDividerChange?: (divider: number | null) => void;
+  actionSlot?: React.ReactNode;
 }
 
 interface StageGeometry {
@@ -773,6 +774,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   hoveredIndex,
   onHoverIndex,
   onActiveDividerChange,
+  actionSlot,
 }) => {
   const rawId = useId();
   const uid = useMemo(() => rawId.replace(/:/g, ''), [rawId]);
@@ -2586,12 +2588,19 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         )}
       </div>
 
+      {/* Primary Action Slot directly beneath the cylinder (especially reachable on mobile) */}
+      {!revealed && actionSlot && (
+        <div className="-mt-3.5 flex w-full flex-col items-center gap-1.5 sm:-mt-6">
+          {actionSlot}
+        </div>
+      )}
+
       {/* MOBILE COMPACT TRANSLUCENT MICRO-LEGEND (< 640px) */}
       {!isDesktop && (
         <div
           role="list"
           aria-label="Formula ingredients"
-          className="mt-2 grid grid-cols-1 gap-1.5 min-[520px]:grid-cols-2"
+          className="mt-3 grid grid-cols-1 gap-1.5 min-[520px]:grid-cols-2"
         >
           {ingredients.map((ing, i) => {
             const currentPct = guess[i] ?? 0;

@@ -741,8 +741,8 @@ export function App() {
                   </div>
                 </header>
 
-                {/* 2. Dead-Center Hero ConcoctVessel */}
-                <div className="my-1 flex w-full max-w-[740px] flex-1 items-center justify-center sm:my-1.5">
+                {/* 2. Dead-Center Hero ConcoctVessel + Snug Pour & Reveal */}
+                <div className="mt-1 flex w-full max-w-[740px] items-center justify-center sm:mt-1.5">
                   <ConcoctVessel
                     ingredients={activePuzzle.ingredients}
                     guess={currentGuess}
@@ -757,54 +757,53 @@ export function App() {
                     hoveredIndex={hoveredIndex}
                     onHoverIndex={setHoveredIndex}
                     onActiveDividerChange={setActiveDivider}
+                    actionSlot={
+                      <>
+                        <button
+                          type="button"
+                          onClick={handlePourAndReveal}
+                          className="cc-key-primary inline-flex min-h-[48px] min-w-[232px] items-center justify-center gap-2 rounded-[10px] px-7 py-2.5 text-[15px] font-semibold"
+                        >
+                          <FlaskConical
+                            className="h-[18px] w-[18px] shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Pour &amp; Reveal</span>
+                        </button>
+
+                        <p
+                          aria-hidden={hasInteracted}
+                          className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
+                            hasInteracted
+                              ? 'pointer-events-none opacity-0'
+                              : 'opacity-100'
+                          }`}
+                        >
+                          Drag any liquid layer or copper caliper to mix
+                        </p>
+                      </>
+                    }
                   />
                 </div>
 
-                {/* 3. Centered Bottom CTA / Reveal Area */}
-                <div className="mt-1 flex w-full max-w-2xl flex-col items-center gap-2 pb-1">
-                  {!isRevealed ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handlePourAndReveal}
-                        className="ui-press inline-flex min-h-[48px] min-w-[240px] items-center justify-center gap-2 rounded-full bg-[var(--cc-primary)] px-7 py-3 text-[15px] font-semibold text-[var(--cc-primary-ink)] shadow-md hover:bg-[var(--cc-primary-hover)]"
-                      >
-                        <FlaskConical
-                          className="h-[18px] w-[18px] shrink-0"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <span>Pour &amp; Reveal</span>
-                      </button>
-
-                      <p
-                        aria-hidden={hasInteracted}
-                        className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
-                          hasInteracted
-                            ? 'pointer-events-none opacity-0'
-                            : 'opacity-100'
-                        }`}
-                      >
-                        Drag any liquid layer or copper caliper to mix
-                      </p>
-                    </>
-                  ) : (
-                    revealedResult && (
-                      <RevealCard
-                        puzzle={activePuzzle}
-                        score={revealedResult.score}
-                        mode={mode}
-                        isEditionComplete={activeProgress.completed}
-                        hasNextRound={hasNextUnrevealed}
-                        onNext={handleNextSpecimen}
-                        onViewReport={() => {
-                          playModalSound(true, muted);
-                          setSummaryOpen(true);
-                        }}
-                      />
-                    )
-                  )}
-                </div>
+                {/* 3. Centered Reveal Card (shown after pouring) */}
+                {isRevealed && revealedResult && (
+                  <div className="mt-2 flex w-full max-w-2xl flex-col items-center pb-2">
+                    <RevealCard
+                      puzzle={activePuzzle}
+                      score={revealedResult.score}
+                      mode={mode}
+                      isEditionComplete={activeProgress.completed}
+                      hasNextRound={hasNextUnrevealed}
+                      onNext={handleNextSpecimen}
+                      onViewReport={() => {
+                        playModalSound(true, muted);
+                        setSummaryOpen(true);
+                      }}
+                    />
+                  </div>
+                )}
               </main>
             </>
           )
