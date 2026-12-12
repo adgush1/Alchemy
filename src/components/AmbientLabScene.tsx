@@ -48,7 +48,7 @@ interface ObservatoryStar {
   tint: 'ivory' | 'cyan';
 }
 
-const PARTICLE_COUNT = 68;
+const PARTICLE_COUNT = 34;
 const WAVE_DURATION_MS = 900;
 
 const LIGHT_BEAMS: LightBeam[] = [
@@ -96,28 +96,16 @@ const LIGHT_BEAMS: LightBeam[] = [
 
 const OBSERVATORY_STARS: ObservatoryStar[] = [
   { cx: 78, cy: 52, r: 1.3, dur: '4.2s', delay: '0.2s', tint: 'ivory' },
-  { cx: 164, cy: 118, r: 0.9, dur: '5.6s', delay: '1.1s', tint: 'cyan' },
   { cx: 248, cy: 66, r: 1.5, dur: '4.8s', delay: '2.3s', tint: 'ivory' },
-  { cx: 332, cy: 146, r: 1.0, dur: '6.1s', delay: '0.6s', tint: 'cyan' },
   { cx: 418, cy: 44, r: 1.2, dur: '5.0s', delay: '1.8s', tint: 'ivory' },
   { cx: 512, cy: 96, r: 1.6, dur: '4.5s', delay: '2.9s', tint: 'cyan' },
-  { cx: 598, cy: 174, r: 0.85, dur: '6.4s', delay: '0.4s', tint: 'ivory' },
   { cx: 684, cy: 58, r: 1.1, dur: '5.2s', delay: '1.5s', tint: 'ivory' },
-  { cx: 772, cy: 128, r: 1.4, dur: '4.7s', delay: '2.1s', tint: 'cyan' },
   { cx: 866, cy: 48, r: 0.95, dur: '5.9s', delay: '0.9s', tint: 'ivory' },
   { cx: 954, cy: 110, r: 1.5, dur: '4.3s', delay: '3.2s', tint: 'cyan' },
-  { cx: 1038, cy: 72, r: 1.0, dur: '6.0s', delay: '1.3s', tint: 'ivory' },
   { cx: 1124, cy: 158, r: 1.3, dur: '5.1s', delay: '2.5s', tint: 'cyan' },
   { cx: 1216, cy: 64, r: 1.7, dur: '4.4s', delay: '0.7s', tint: 'ivory' },
-  { cx: 1294, cy: 132, r: 0.9, dur: '5.7s', delay: '1.9s', tint: 'cyan' },
   { cx: 1372, cy: 86, r: 1.25, dur: '4.9s', delay: '2.7s', tint: 'ivory' },
-  { cx: 122, cy: 214, r: 1.05, dur: '6.2s', delay: '1.6s', tint: 'cyan' },
   { cx: 294, cy: 236, r: 0.85, dur: '5.4s', delay: '0.3s', tint: 'ivory' },
-  { cx: 468, cy: 202, r: 1.2, dur: '4.6s', delay: '2.4s', tint: 'cyan' },
-  { cx: 734, cy: 218, r: 0.9, dur: '6.3s', delay: '1.2s', tint: 'ivory' },
-  { cx: 992, cy: 196, r: 1.35, dur: '5.3s', delay: '0.8s', tint: 'cyan' },
-  { cx: 1180, cy: 226, r: 1.0, dur: '4.8s', delay: '2.0s', tint: 'ivory' },
-  { cx: 1344, cy: 204, r: 1.15, dur: '5.8s', delay: '1.4s', tint: 'cyan' },
 ];
 
 const RULER_TICKS = [
