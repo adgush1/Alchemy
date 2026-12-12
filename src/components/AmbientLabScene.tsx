@@ -704,6 +704,73 @@ export function AmbientLabScene({
         className="absolute inset-0 w-full h-full pointer-events-none"
       />
 
+      {/* Layer 3.5: Whisper-Subtle Centered Alchemical Astrolabe / Graduated Brass Reticle */}
+      <svg
+        viewBox="0 0 800 800"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(92vw,760px)] h-auto pointer-events-none"
+        style={{
+          opacity: isDark ? 0.11 : 0.1,
+          color: isDark ? '#7fdce2' : '#5b4a32',
+          transition: 'opacity 480ms var(--ui-ease-out), color 480ms var(--ui-ease-out)',
+        }}
+      >
+        {/* Outer precision graduated dial ring */}
+        <circle
+          cx="400"
+          cy="400"
+          r="338"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeDasharray="3 9"
+        />
+        <circle
+          cx="400"
+          cy="400"
+          r="282"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.9"
+          opacity="0.72"
+        />
+        <circle
+          cx="400"
+          cy="400"
+          r="218"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.7"
+          strokeDasharray="1 6"
+          opacity="0.65"
+        />
+        {/* Cardinal brass crosshairs */}
+        <line x1="400" y1="36" x2="400" y2="96" stroke="currentColor" strokeWidth="1" />
+        <line x1="400" y1="704" x2="400" y2="764" stroke="currentColor" strokeWidth="1" />
+        <line x1="36" y1="400" x2="96" y2="400" stroke="currentColor" strokeWidth="1" />
+        <line x1="704" y1="400" x2="764" y2="400" stroke="currentColor" strokeWidth="1" />
+        {/* Slowly orbiting calibration vernier ring */}
+        <g className="cc-astrolabe-orbit">
+          <path
+            d="M 400 78 A 322 322 0 0 1 628 172"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+          <path
+            d="M 400 722 A 322 322 0 0 1 172 628"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+          <circle cx="628" cy="172" r="3.5" fill="currentColor" opacity="0.9" />
+          <circle cx="172" cy="628" r="3.5" fill="currentColor" opacity="0.9" />
+        </g>
+      </svg>
+
       {/* Layer 4: Distant Architectural, Apothecary & Botanical Silhouettes */}
       <svg
         viewBox="0 0 1440 420"

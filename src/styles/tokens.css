@@ -24,7 +24,9 @@
   /* Brand & Interactive Accents */
   --cc-primary: oklch(38% 0.075 182);
   --cc-primary-hover: oklch(33% 0.08 182);
+  --cc-primary-edge: oklch(26% 0.068 182);
   --cc-primary-ink: oklch(98% 0.006 85);
+  --cc-key-surface-edge: oklch(76% 0.018 74);
   --cc-copper: oklch(56% 0.145 38);
   --cc-copper-soft: oklch(56% 0.145 38 / 0.14);
   --cc-copper-ink: oklch(46% 0.14 38);
@@ -100,7 +102,9 @@
 
   --cc-primary: oklch(68% 0.12 180);
   --cc-primary-hover: oklch(74% 0.125 180);
+  --cc-primary-edge: oklch(46% 0.095 180);
   --cc-primary-ink: oklch(14% 0.02 180);
+  --cc-key-surface-edge: oklch(11% 0.014 250);
   --cc-copper: oklch(72% 0.14 42);
   --cc-copper-soft: oklch(72% 0.14 42 / 0.18);
   --cc-copper-ink: oklch(76% 0.135 45);

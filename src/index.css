@@ -271,6 +271,91 @@
   animation-delay: var(--cc-twinkle-delay, 0s);
 }
 
+/* Tactile laboratory instrument press keys (distinctive non-pill CTA language) */
+.cc-key-primary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  background-color: var(--cc-primary);
+  color: var(--cc-primary-ink);
+  border: 1.5px solid var(--cc-primary-edge);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 0 var(--cc-primary-edge),
+    0 10px 22px -10px rgba(18, 42, 40, 0.45);
+  transition:
+    transform 120ms var(--ui-ease-out),
+    box-shadow 120ms var(--ui-ease-out),
+    background-color var(--ui-dur-fast) var(--ui-ease-out);
+}
+
+.cc-key-secondary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  background-color: var(--cc-glass-panel-strong);
+  color: var(--cc-ink);
+  border: 1.5px solid var(--cc-border-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 0 var(--cc-key-surface-edge),
+    0 10px 22px -12px rgba(24, 20, 14, 0.2);
+  transition:
+    transform 120ms var(--ui-ease-out),
+    box-shadow 120ms var(--ui-ease-out),
+    border-color var(--ui-dur-fast) var(--ui-ease-out),
+    background-color var(--ui-dur-fast) var(--ui-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cc-key-primary:hover:not(:disabled) {
+    background-color: var(--cc-primary-hover);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 5px 0 var(--cc-primary-edge),
+      0 14px 26px -10px rgba(18, 42, 40, 0.5);
+  }
+
+  .cc-key-secondary:hover:not(:disabled) {
+    border-color: var(--cc-copper);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 5px 0 var(--cc-key-surface-edge),
+      0 14px 26px -12px rgba(24, 20, 14, 0.25);
+  }
+}
+
+.cc-key-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 0 var(--cc-primary-edge),
+    0 3px 8px -4px rgba(18, 42, 40, 0.35);
+}
+
+.cc-key-secondary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 0 var(--cc-key-surface-edge),
+    0 3px 8px -4px rgba(24, 20, 14, 0.16);
+}
+
+@keyframes cc-astrolabe-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cc-astrolabe-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cc-astrolabe-spin 180s linear infinite;
+}
+
 /* Extended >=44x44px hit zone helper for compact icon controls */
 .hit-target-44 {
   position: relative;
@@ -325,5 +410,10 @@
   .cc-twinkle {
     animation: none !important;
     opacity: 0.45;
+  }
+
+  .cc-astrolabe-orbit {
+    animation: none !important;
+    transform: none !important;
   }
 }

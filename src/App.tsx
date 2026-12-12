@@ -696,6 +696,7 @@ export function App() {
             dateKey={daily.dateKey}
             dailyProgress={dailyProgress}
             stats={stats}
+            muted={muted}
             onStartDaily={() => {
               playButtonClick(muted, 'primary');
               setMode('daily');
