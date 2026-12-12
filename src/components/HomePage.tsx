@@ -71,7 +71,6 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [splits, setSplits] = useState<[number, number]>([50, 80]);
   const [draggingHandle, setDraggingHandle] = useState<0 | 1 | null>(null);
-  const [hasCalibrated, setHasCalibrated] = useState(false);
 
   const pcts: [number, number, number] = [
     splits[0],
@@ -92,7 +91,6 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
       }
       if (next[0] !== prev[0] || next[1] !== prev[1]) {
         playTickSound(muted);
-        setHasCalibrated(true);
       }
       return next;
     });
@@ -393,12 +391,6 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
           );
         })}
       </svg>
-
-      <p className="mt-1 font-mono-num text-[11px] tracking-wide text-[var(--cc-muted)]">
-        {hasCalibrated
-          ? 'calibrated · ready for today’s specimens'
-          : 'slide the copper calipers to test the pour'}
-      </p>
     </div>
   );
 }
@@ -468,12 +460,12 @@ export function HomePage({
           className="mt-4 font-display text-[42px] font-medium leading-[1.03] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[56px] lg:text-[64px]"
         >
           What is the world{' '}
-          <em className="italic text-[var(--cc-copper-ink)]">really</em> made of?
+          <span className="text-[var(--cc-copper-ink)]">really</span> made of?
         </h1>
 
         {/* Krillion / Farflung-style naked monospace rule line floating straight on the canvas */}
-        <p className="mt-4 font-mono-num text-[12px] tracking-[0.04em] text-[var(--cc-ink-secondary)] sm:text-[13px]">
-          {ROUNDS_PER_EDITION} specimens · drag to pour · closer ratios score higher
+        <p className="mt-4 font-mono-num text-[12px] tracking-[0.02em] text-[var(--cc-ink-secondary)] sm:text-[13px]">
+          {ROUNDS_PER_EDITION} specimens. drag to pour. closer ratios score higher.
         </p>
 
         {/* Spoiler-free engraved progress markers if mid-way through today */}

@@ -48,6 +48,7 @@ import { ArchiveDrawer } from './components/ArchiveDrawer';
 import { AuthModal } from './components/AuthModal';
 import { FriendsModal } from './components/FriendsModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { SettingsDrawer } from './components/SettingsDrawer';
 import { StatsModal } from './components/StatsModal';
 import {
   acceptInviteLink,
@@ -140,6 +141,7 @@ export function App() {
 
   const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
   const [archiveOpen, setArchiveOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [statsOpen, setStatsOpen] = useState<boolean>(false);
 
@@ -619,15 +621,6 @@ export function App() {
     resetPracticeTo(category, 0, false);
   };
 
-  const handleChangeMode = (nextMode: GameMode) => {
-    const pitchStep = nextMode === 'daily' ? 0 : nextMode === 'archive' ? 1 : 2;
-    playTabSelect(muted, pitchStep);
-    setHoveredIndex(null);
-    setActiveDivider(null);
-    setMode(nextMode);
-    setScreen('play');
-  };
-
   const handleGoHome = () => {
     playButtonClick(muted, 'soft');
     setHoveredIndex(null);
@@ -661,30 +654,11 @@ export function App() {
           dateKey={daily.dateKey}
           muted={muted}
           theme={theme}
-          user={user}
           incomingRequestCount={incomingRequestCount}
           onGoHome={handleGoHome}
-          onChangeMode={handleChangeMode}
-          onOpenArchive={() => {
+          onOpenSettings={() => {
             playModalSound(true, muted);
-            setArchiveOpen(true);
-          }}
-          onOpenAuth={() => {
-            playModalSound(true, muted);
-            setAuthModalOpen(true);
-          }}
-          onOpenFriends={(tab = 'board') => {
-            playModalSound(true, muted);
-            setFriendsInitialTab(tab);
-            setFriendsModalOpen(true);
-          }}
-          onOpenHowToPlay={() => {
-            playModalSound(true, muted);
-            setHowToPlayOpen(true);
-          }}
-          onOpenStats={() => {
-            playModalSound(true, muted);
-            setStatsOpen(true);
+            setSettingsOpen(true);
           }}
           onToggleMute={handleToggleMute}
           onToggleTheme={handleToggleTheme}
@@ -898,6 +872,47 @@ export function App() {
             playButtonClick(muted, 'primary');
             setHowToPlayOpen(false);
           }}
+        />
+
+        <SettingsDrawer
+          open={settingsOpen}
+          editionNumber={daily.editionNumber}
+          muted={muted}
+          theme={theme}
+          user={user}
+          stats={stats}
+          incomingRequestCount={incomingRequestCount}
+          onClose={() => {
+            playModalSound(false, muted);
+            setSettingsOpen(false);
+          }}
+          onOpenAuth={() => {
+            playModalSound(true, muted);
+            setAuthModalOpen(true);
+          }}
+          onOpenFriends={(tab = 'board') => {
+            playModalSound(true, muted);
+            setFriendsInitialTab(tab);
+            setFriendsModalOpen(true);
+          }}
+          onOpenStats={() => {
+            playModalSound(true, muted);
+            setStatsOpen(true);
+          }}
+          onOpenHowToPlay={() => {
+            playModalSound(true, muted);
+            setHowToPlayOpen(true);
+          }}
+          onOpenArchive={() => {
+            playModalSound(true, muted);
+            setArchiveOpen(true);
+          }}
+          onStartPractice={() => {
+            playButtonClick(muted, 'secondary');
+            launchPractice('all');
+          }}
+          onToggleMute={handleToggleMute}
+          onToggleTheme={handleToggleTheme}
         />
 
         <StatsModal
