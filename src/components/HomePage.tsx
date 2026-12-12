@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import {
   Archive,
   ArrowRight,
+  Eye,
   FileText,
   Flame,
   FlaskConical,
@@ -499,52 +500,69 @@ export function HomePage({
         {/* Signature Original Centerpiece: Live Interactive Calibration Ampoule */}
         <InteractiveLabAmpoule muted={muted} />
 
-        {/* Primary Action Pair: Start Daily Concoct + How to Play directly to its right */}
+        {/* Primary Action Pair: Start + How to Play before completion; Report + Inspect Rounds after */}
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           {isCompleted ? (
-            <button
-              type="button"
-              onClick={onOpenSummary}
-              className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold"
-            >
-              <FileText
-                className="h-[18px] w-[18px] shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span>View Today&apos;s Report</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onStartDaily}
-              className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold sm:px-7"
-            >
-              <span>
-                {completedCount > 0
-                  ? `Continue Daily (${completedCount}/${ROUNDS_PER_EDITION})`
-                  : 'Start Daily Concoct'}
-              </span>
-              <ArrowRight
-                className="h-[18px] w-[18px] shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
-          )}
+            <>
+              <button
+                type="button"
+                onClick={onOpenSummary}
+                className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold"
+              >
+                <FileText
+                  className="h-[18px] w-[18px] shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>View Today&apos;s Report</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onOpenHowToPlay}
-            className="cc-key-secondary inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:text-[15px]"
-          >
-            <HelpCircle
-              className="h-[17px] w-[17px] shrink-0 text-[var(--cc-copper-ink)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>How to Play</span>
-          </button>
+              <button
+                type="button"
+                onClick={onStartDaily}
+                className="cc-key-secondary inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:text-[15px]"
+              >
+                <Eye
+                  className="h-[17px] w-[17px] shrink-0 text-[var(--cc-copper-ink)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Inspect Rounds</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onStartDaily}
+                className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold sm:px-7"
+              >
+                <span>
+                  {completedCount > 0
+                    ? `Continue Daily (${completedCount}/${ROUNDS_PER_EDITION})`
+                    : 'Start Daily Concoct'}
+                </span>
+                <ArrowRight
+                  className="h-[18px] w-[18px] shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenHowToPlay}
+                className="cc-key-secondary inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:text-[15px]"
+              >
+                <HelpCircle
+                  className="h-[17px] w-[17px] shrink-0 text-[var(--cc-copper-ink)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>How to Play</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Quiet Unboxed Secondary Doors (demoted below the primary key pair) */}
@@ -572,19 +590,6 @@ export function HomePage({
             />
             <span>Practice Lab</span>
           </button>
-
-          {isCompleted && (
-            <>
-              <span aria-hidden="true" className="h-3.5 w-px bg-[var(--cc-border-strong)]/70" />
-              <button
-                type="button"
-                onClick={onStartDaily}
-                className="ui-press inline-flex min-h-[38px] items-center gap-1.5 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
-              >
-                <span>Inspect Rounds</span>
-              </button>
-            </>
-          )}
         </div>
       </section>
     </main>
