@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlaskConical } from 'lucide-react';
+import { Check, ChevronsUpDown, FlaskConical, X } from 'lucide-react';
 import {
   CATEGORY_META,
   getDailyEdition,
@@ -17,12 +17,14 @@ import {
   loadArchiveProgress,
   loadDailyProgress,
   loadMuted,
+  loadOnboardingDone,
   loadStats,
   loadTheme,
   recordEditionCompletion,
   saveArchiveProgress,
   saveDailyProgress,
   saveMuted,
+  saveOnboardingDone,
   saveTheme,
 } from './lib/storage';
 import {
@@ -137,6 +139,15 @@ export function App() {
   const [activeDivider, setActiveDivider] = useState<number | null>(null);
   const [revealPulse, setRevealPulse] = useState<number>(0);
   const [hasInteracted, setHasInteracted] = useState<boolean>(false);
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(
+    () =>
+      loadOnboardingDone() ||
+      stats.editionsCompleted > 0 ||
+      Object.keys(dailyProgress.results).length > 0,
+  );
+  const [hasAdjustedFirstMix, setHasAdjustedFirstMix] = useState<boolean>(false);
+  const [armedDefaultPour, setArmedDefaultPour] = useState<boolean>(false);
+  const [coachNudgePulse, setCoachNudgePulse] = useState<number>(0);
   const [announcement, setAnnouncement] = useState<string>('');
 
   const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
@@ -415,6 +426,8 @@ export function App() {
     (nextGuess: number[]) => {
       if (isRevealed) return;
       setHasInteracted(true);
+      setHasAdjustedFirstMix(true);
+      setArmedDefaultPour(false);
       if (mode === 'practice') {
         setPracticeGuess(nextGuess);
         return;
@@ -456,8 +469,33 @@ export function App() {
     [isRevealed, muted, currentLocked, mode, activeProgress, commitProgress]
   );
 
+  const handleDismissCoach = useCallback(() => {
+    playButtonClick(muted, 'soft');
+    setOnboardingDone(true);
+    setArmedDefaultPour(false);
+    saveOnboardingDone(true);
+  }, [muted]);
+
   const handlePourAndReveal = () => {
     if (isRevealed || !activePuzzle) return;
+
+    // On a brand-new player's first question, guard against accidentally submitting
+    // the untouched 25/25/25/25 default before they discover how to adjust layers.
+    if (!onboardingDone && !hasAdjustedFirstMix && !armedDefaultPour) {
+      playButtonClick(muted, 'soft');
+      setArmedDefaultPour(true);
+      setCoachNudgePulse((n) => n + 1);
+      announce(
+        'Move a copper handle or tap plus and minus first to set your guess, or tap Pour and Reveal again to submit an equal split.'
+      );
+      return;
+    }
+
+    if (!onboardingDone) {
+      setOnboardingDone(true);
+      saveOnboardingDone(true);
+    }
+    setArmedDefaultPour(false);
 
     const actual = activePuzzle.ingredients.map((ing) => ing.percentage);
     const score = calculatePurityScore(currentGuess, actual);
@@ -516,6 +554,7 @@ export function App() {
     playTabSelect(muted, roundIndex);
     setHoveredIndex(null);
     setActiveDivider(null);
+    setArmedDefaultPour(false);
     commitProgress({
       ...activeProgress,
       currentRound: roundIndex,
@@ -544,6 +583,7 @@ export function App() {
     playButtonClick(muted, 'primary');
     setHoveredIndex(null);
     setActiveDivider(null);
+    setArmedDefaultPour(false);
     if (mode === 'practice') {
       const nextIdx = pickNextPracticeIndex(practicePool.length, practiceIndex);
       resetPracticeTo(practiceCategory, nextIdx, true);
@@ -634,6 +674,9 @@ export function App() {
       (_, idx) => !activeProgress.results[idx]
     );
 
+  const showFirstTimeCoach = !onboardingDone && !isRevealed;
+  const showDragCoach = showFirstTimeCoach && !hasAdjustedFirstMix;
+
   if (screen === 'play' && !activePuzzle) {
     return null;
   }
@@ -656,6 +699,10 @@ export function App() {
           theme={theme}
           incomingRequestCount={incomingRequestCount}
           onGoHome={handleGoHome}
+          onOpenHowToPlay={() => {
+            playModalSound(true, muted);
+            setHowToPlayOpen(true);
+          }}
           onOpenSettings={() => {
             playModalSound(true, muted);
             setSettingsOpen(true);
@@ -741,8 +788,67 @@ export function App() {
                   </div>
                 </header>
 
+                {/* 1b. Interactive First-Time Step Coach (shown only until first Pour & Reveal) */}
+                {showFirstTimeCoach && (
+                  <aside
+                    aria-label="Quick start guide"
+                    className={`mt-2.5 flex w-full max-w-2xl items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:px-3.5 ${
+                      hasAdjustedFirstMix
+                        ? 'border-[var(--cc-primary)]/45 bg-[var(--cc-surface)]/92'
+                        : 'border-[var(--cc-copper)]/65 bg-[var(--cc-surface)]/92'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] ${
+                          hasAdjustedFirstMix
+                            ? 'bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
+                            : 'bg-[var(--cc-copper)] text-[var(--cc-primary-ink)]'
+                        }`}
+                      >
+                        {hasAdjustedFirstMix ? (
+                          <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                        ) : (
+                          <ChevronsUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        {hasAdjustedFirstMix ? (
+                          <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                            <span className="font-semibold text-[var(--cc-primary)]">
+                              Step 2 of 2:
+                            </span>{' '}
+                            Keep adjusting (or lock a layer), then tap{' '}
+                            <span className="font-semibold">Pour &amp; Reveal</span>{' '}
+                            to compare with the real mix.
+                          </p>
+                        ) : (
+                          <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                            <span className="font-semibold text-[var(--cc-copper-ink)]">
+                              Step 1 of 2:
+                            </span>{' '}
+                            Guess each ingredient&apos;s % — drag any copper handle or liquid layer up &amp; down, or tap{' '}
+                            <span className="font-mono-num font-semibold">− / +</span>.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleDismissCoach}
+                      aria-label="Dismiss quick start guide"
+                      title="Dismiss tip"
+                      className="ui-press hit-target-44 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+                    >
+                      <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </aside>
+                )}
+
                 {/* 2. Dead-Center Hero ConcoctVessel + Snug Pour & Reveal */}
-                <div className="mt-1 flex w-full max-w-[740px] items-center justify-center sm:mt-1.5">
+                <div className="mt-1 flex w-full max-w-[780px] items-center justify-center sm:mt-1.5">
                   <ConcoctVessel
                     ingredients={activePuzzle.ingredients}
                     guess={currentGuess}
@@ -757,6 +863,8 @@ export function App() {
                     hoveredIndex={hoveredIndex}
                     onHoverIndex={setHoveredIndex}
                     onActiveDividerChange={setActiveDivider}
+                    showDragCoach={showDragCoach}
+                    coachNudgePulse={coachNudgePulse}
                     actionSlot={
                       <>
                         <button
@@ -769,19 +877,32 @@ export function App() {
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
-                          <span>Pour &amp; Reveal</span>
+                          <span>
+                            {armedDefaultPour
+                              ? 'Pour Even Split Anyway'
+                              : 'Pour & Reveal'}
+                          </span>
                         </button>
 
-                        <p
-                          aria-hidden={hasInteracted}
-                          className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
-                            hasInteracted
-                              ? 'pointer-events-none opacity-0'
-                              : 'opacity-100'
-                          }`}
-                        >
-                          Drag any liquid layer or copper caliper to mix
-                        </p>
+                        {armedDefaultPour ? (
+                          <p
+                            role="status"
+                            className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
+                          >
+                            Slide a handle or tap − / + above to make your guess first — or tap again to pour an even split.
+                          </p>
+                        ) : (
+                          <p
+                            aria-hidden={hasInteracted || showFirstTimeCoach}
+                            className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
+                              hasInteracted || showFirstTimeCoach
+                                ? 'pointer-events-none opacity-0'
+                                : 'opacity-100'
+                            }`}
+                          >
+                            Drag any handle or layer, or use − / + to adjust
+                          </p>
+                        )}
                       </>
                     }
                   />
@@ -863,6 +984,8 @@ export function App() {
 
         <HowToPlayModal
           open={howToPlayOpen}
+          isPlaying={screen === 'play'}
+          muted={muted}
           onClose={() => {
             playModalSound(false, muted);
             setHowToPlayOpen(false);
@@ -870,6 +993,12 @@ export function App() {
           onConfirm={() => {
             playButtonClick(muted, 'primary');
             setHowToPlayOpen(false);
+            if (screen === 'home') {
+              setMode('daily');
+              setScreen('play');
+              setHoveredIndex(null);
+              setActiveDivider(null);
+            }
           }}
         />
 

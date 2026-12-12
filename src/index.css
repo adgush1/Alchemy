@@ -356,6 +356,44 @@
   animation: cc-astrolabe-spin 180s linear infinite;
 }
 
+/* First-time interactive handle vertical beckon cue (compositor-only, stops on first drag) */
+@keyframes cc-handle-beckon {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  28% {
+    transform: translateY(-5px);
+  }
+  62% {
+    transform: translateY(5px);
+  }
+  82% {
+    transform: translateY(0px);
+  }
+}
+
+.cc-handle-beckon {
+  animation: cc-handle-beckon 2.2s var(--ui-ease-in-out) infinite;
+}
+
+@keyframes cc-coach-nudge {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  25% {
+    transform: translateY(-7px) scale(1.08);
+  }
+  60% {
+    transform: translateY(7px) scale(1.08);
+  }
+}
+
+.cc-coach-nudge {
+  animation: cc-coach-nudge 520ms var(--ui-ease-out) 1;
+}
+
 /* Extended >=44x44px hit zone helper for compact icon controls */
 .hit-target-44 {
   position: relative;
@@ -413,6 +451,12 @@
   }
 
   .cc-astrolabe-orbit {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .cc-handle-beckon,
+  .cc-coach-nudge {
     animation: none !important;
     transform: none !important;
   }

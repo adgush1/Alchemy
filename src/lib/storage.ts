@@ -12,6 +12,7 @@ const COMPLETED_EDITIONS_KEY = 'concoct:v2:completed-editions';
 const STATS_KEY = 'concoct:v2:stats';
 const THEME_KEY = 'concoct:theme';
 const MUTED_KEY = 'concoct:muted';
+const ONBOARDING_KEY = 'concoct:v1:onboarding-done';
 const MS_PER_DAY = 86_400_000;
 
 export type CompletedEditionsMap = Record<
@@ -417,6 +418,32 @@ export function saveMuted(muted: boolean): void {
   if (!storage) return;
   try {
     storage.setItem(MUTED_KEY, muted ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Returns whether the player has already completed the first-time interactive guide.
+ */
+export function loadOnboardingDone(): boolean {
+  const storage = getStorage();
+  if (!storage) return false;
+  try {
+    return storage.getItem(ONBOARDING_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persists completion of the first-time interactive guide.
+ */
+export function saveOnboardingDone(done: boolean): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(ONBOARDING_KEY, done ? 'true' : 'false');
   } catch {
     // Ignore storage errors
   }

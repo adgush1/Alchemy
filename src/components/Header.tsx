@@ -1,4 +1,4 @@
-import { Moon, Settings, Sun, Volume2, VolumeX } from 'lucide-react';
+import { HelpCircle, Menu, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import type { GameMode, ThemeMode } from '../types/game';
 
 export interface HeaderProps {
@@ -10,6 +10,7 @@ export interface HeaderProps {
   theme: ThemeMode;
   incomingRequestCount: number;
   onGoHome: () => void;
+  onOpenHowToPlay: () => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
   onToggleTheme: () => void;
@@ -33,6 +34,7 @@ export function Header({
   theme,
   incomingRequestCount,
   onGoHome,
+  onOpenHowToPlay,
   onOpenSettings,
   onToggleMute,
   onToggleTheme,
@@ -55,9 +57,9 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
         {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={onGoHome}
@@ -129,27 +131,39 @@ export function Header({
               >
                 {metaLabel}
               </span>
-              <span className="truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:hidden">
+              <span className="shrink-0 whitespace-nowrap font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:hidden">
                 {compactMetaLabel}
               </span>
             </>
           )}
         </div>
 
-        {/* Streamlined Krillion/Farflung/Fermi-style utility bar: Sound, Theme, Settings */}
-        <div className="flex items-center gap-1.5">
+        {/* Streamlined utility bar: Help (in play), Sound, Theme, Menu */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {screen === 'play' && (
+            <button
+              type="button"
+              onClick={onOpenHowToPlay}
+              aria-label="How to play"
+              title="How to play"
+              className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] sm:h-10 sm:w-10"
+            >
+              <HelpCircle className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute glass resonance audio' : 'Mute glass resonance audio'}
             aria-pressed={!muted}
             title={muted ? 'Sound off' : 'Sound on'}
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             {muted ? (
-              <VolumeX className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <VolumeX className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Volume2 className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Volume2 className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
 
@@ -158,12 +172,12 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'Switch to dark obsidian lab theme' : 'Switch to light archival theme'}
             title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-            className="ui-press hit-target-44 inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]"
+            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
             {theme === 'light' ? (
-              <Moon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Moon className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Sun className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Sun className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
 
@@ -172,13 +186,13 @@ export function Header({
             onClick={onOpenSettings}
             aria-label={
               incomingRequestCount > 0
-                ? `Settings (${incomingRequestCount} friend requests)`
-                : 'Settings, profile, stats and help'
+                ? `Menu (${incomingRequestCount} friend requests)`
+                : 'Menu: profile, stats, archive and settings'
             }
-            title="Settings"
-            className="ui-press hit-target-44 relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]"
+            title="Menu"
+            className="ui-press hit-target-44 relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
           >
-            <Settings className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Menu className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             {incomingRequestCount > 0 && (
               <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--cc-copper)] ring-2 ring-[var(--cc-surface)]" />
             )}

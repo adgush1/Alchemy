@@ -110,7 +110,7 @@ export function SettingsDrawer({
               id={titleId}
               className="font-display text-2xl font-medium text-[var(--cc-ink)]"
             >
-              Settings
+              Menu
             </h2>
             <p className="font-mono-num text-[11px] uppercase tracking-[0.14em] text-[var(--cc-muted)]">
               Concoct · No. {String(editionNumber).padStart(2, '0')}
@@ -119,7 +119,7 @@ export function SettingsDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label="Close menu"
             className="ui-press hit-target-44 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] text-[var(--cc-ink-secondary)] hover:text-[var(--cc-ink)]"
           >
             <X className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

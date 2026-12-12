@@ -1,12 +1,20 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronsUpDown,
+  Lock,
+  Minus,
+  Plus,
+  Unlock,
+} from 'lucide-react';
 import type { Ingredient, ThemeMode } from '../types/game';
 import {
   resolvePuzzleVisuals,
   type MaterialTextureId,
   type ResolvedIngredientVisual,
 } from '../lib/materialVisuals';
-import { redistributeLayers } from '../lib/scoring';
+import { nudgeIngredient, redistributeLayers } from '../lib/scoring';
 import { playCaliperGrab, playTickSound } from '../lib/audio';
 
 export interface ConcoctVesselProps {
@@ -23,6 +31,8 @@ export interface ConcoctVesselProps {
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
   onActiveDividerChange?: (divider: number | null) => void;
+  showDragCoach?: boolean;
+  coachNudgePulse?: number;
   actionSlot?: React.ReactNode;
 }
 
@@ -42,32 +52,32 @@ interface StageGeometry {
 }
 
 const DESKTOP_GEO: StageGeometry = {
-  viewBoxW: 680,
+  viewBoxW: 728,
   viewBoxH: 376,
   singleVesselW: 192,
-  twinVesselW: 148,
+  twinVesselW: 152,
   liquidTop: 30,
   liquidBottom: 330,
   liquidHeight: 300,
-  singleVesselX: 244, // 244..436 dead-center
-  leftVesselX: 166, // 166..314
-  rightVesselX: 366, // 366..514
-  caliperBaseOffset: 28, // 464, 494, 524 (inside 436..540)
-  caliperStep: 30,
+  singleVesselX: 268, // 268..460 dead-center (center 364 of 728)
+  leftVesselX: 184, // 184..336
+  rightVesselX: 392, // 392..544
+  caliperBaseOffset: 30, // 490, 522, 554
+  caliperStep: 32,
 };
 
 const MOBILE_GEO: StageGeometry = {
   viewBoxW: 360,
-  viewBoxH: 340,
+  viewBoxH: 332,
   singleVesselW: 168,
   twinVesselW: 124,
-  liquidTop: 24,
-  liquidBottom: 304,
-  liquidHeight: 280,
-  singleVesselX: 92, // 92..260
+  liquidTop: 22,
+  liquidBottom: 298,
+  liquidHeight: 276,
+  singleVesselX: 84, // 84..252
   leftVesselX: 44, // 44..168
   rightVesselX: 192, // 192..316
-  caliperBaseOffset: 22, // 282, 308, 334 (inside 260..360)
+  caliperBaseOffset: 24, // 276, 302, 328 (inside 252..360)
   caliperStep: 26,
 };
 
@@ -760,6 +770,86 @@ const VesselGlassOutline: React.FC<{
   </g>
 );
 
+const NudgeButton: React.FC<{
+  direction: 'down' | 'up';
+  ingredientName: string;
+  disabled: boolean;
+  onNudge: (step: number) => void;
+  sizeClass: string;
+}> = ({ direction, ingredientName, disabled, onNudge, sizeClass }) => {
+  const holdTimeoutRef = useRef<number | null>(null);
+  const holdIntervalRef = useRef<number | null>(null);
+  const didHoldRef = useRef(false);
+  const onNudgeRef = useRef(onNudge);
+  onNudgeRef.current = onNudge;
+
+  const clearTimers = () => {
+    if (holdTimeoutRef.current !== null) {
+      window.clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
+    }
+    if (holdIntervalRef.current !== null) {
+      window.clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => clearTimers, []);
+  useEffect(() => {
+    if (disabled) clearTimers();
+  }, [disabled]);
+
+  const delta = direction === 'up' ? 1 : -1;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={
+        direction === 'up'
+          ? `Increase ${ingredientName} by 1%`
+          : `Decrease ${ingredientName} by 1%`
+      }
+      title={
+        direction === 'up'
+          ? `Increase ${ingredientName} (hold to pour, Shift+click for +5%)`
+          : `Decrease ${ingredientName} (hold to pour, Shift+click for −5%)`
+      }
+      onPointerDown={(e) => {
+        if (disabled || e.button !== 0) return;
+        didHoldRef.current = false;
+        clearTimers();
+        holdTimeoutRef.current = window.setTimeout(() => {
+          didHoldRef.current = true;
+          onNudgeRef.current(delta);
+          holdIntervalRef.current = window.setInterval(() => {
+            onNudgeRef.current(delta);
+          }, 70);
+        }, 340);
+      }}
+      onPointerUp={clearTimers}
+      onPointerCancel={clearTimers}
+      onPointerLeave={clearTimers}
+      onClick={(e) => {
+        if (disabled) return;
+        if (didHoldRef.current) {
+          didHoldRef.current = false;
+          return;
+        }
+        const step = e.shiftKey ? delta * 5 : delta;
+        onNudgeRef.current(step);
+      }}
+      className={`ui-press flex shrink-0 items-center justify-center rounded-[6px] border border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-ink)] transition-[background-color,border-color,color,opacity] duration-150 hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] disabled:cursor-not-allowed disabled:opacity-35 ${sizeClass}`}
+    >
+      {direction === 'up' ? (
+        <Plus size={12} strokeWidth={2} aria-hidden="true" />
+      ) : (
+        <Minus size={12} strokeWidth={2} aria-hidden="true" />
+      )}
+    </button>
+  );
+};
+
 export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   ingredients,
   guess,
@@ -774,11 +864,17 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   hoveredIndex,
   onHoverIndex,
   onActiveDividerChange,
+  showDragCoach = false,
+  coachNudgePulse = 0,
   actionSlot,
 }) => {
   const rawId = useId();
   const uid = useMemo(() => rawId.replace(/:/g, ''), [rawId]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const latestGuessRef = useRef<number[]>(guess);
+  latestGuessRef.current = guess;
+  const latestLockedRef = useRef<boolean[]>(locked);
+  latestLockedRef.current = locked;
   const visuals = useMemo(
     () => resolvePuzzleVisuals(ingredients, theme),
     [ingredients, theme],
@@ -786,12 +882,12 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return true;
-    return window.matchMedia('(min-width: 640px)').matches;
+    return window.matchMedia('(min-width: 768px)').matches;
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(min-width: 640px)');
+    const mq = window.matchMedia('(min-width: 768px)');
     const onChange = (event: MediaQueryListEvent) => {
       setIsDesktop(event.matches);
     };
@@ -987,18 +1083,18 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     [actual],
   );
 
-  // Stagger copper caliper handles horizontally when adjacent dividers are within 8%
+  // Stagger copper drag handles horizontally when adjacent dividers are within 12%
   const dividerLanes = useMemo(() => {
     const lanes: number[] = [];
     for (let d = 0; d < ingredients.length - 1; d += 1) {
       const yPct = cumulativeGuess[d] ?? 0;
       let lane = 0;
-      if (d > 0 && Math.abs(yPct - (cumulativeGuess[d - 1] ?? -99)) < 8) {
+      if (d > 0 && Math.abs(yPct - (cumulativeGuess[d - 1] ?? -99)) < 12) {
         lane = lanes[d - 1] === 0 ? 1 : 0;
       }
       if (
         d > 1 &&
-        Math.abs(yPct - (cumulativeGuess[d - 2] ?? -99)) < 8 &&
+        Math.abs(yPct - (cumulativeGuess[d - 2] ?? -99)) < 12 &&
         lane === lanes[d - 2]
       ) {
         lane = 2;
@@ -1122,6 +1218,117 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     dragSessionRef.current = null;
     setDraggingDivider(null);
     wavePhysicsRef.current.dragging = false;
+  };
+
+  const handleNudge = (index: number, delta: number) => {
+    if (revealed) return;
+    const prev = latestGuessRef.current;
+    const locks = latestLockedRef.current;
+    const next = nudgeIngredient(prev, index, delta, locks);
+    if (arraysEqual(next, prev)) return;
+    latestGuessRef.current = next;
+    onFirstInteract?.();
+    onChangeGuess(next);
+    playTickSound(muted, next[index] ?? 50);
+
+    if (!prefersReducedMotion && ingredients.length > 1) {
+      const adjacentDivider =
+        index < ingredients.length - 1 ? index : index - 1;
+      const physics = wavePhysicsRef.current;
+      physics.divider = adjacentDivider;
+      physics.dragging = false;
+      physics.amplitude = Math.max(physics.amplitude, 2.2);
+      physics.velocity = delta > 0 ? 2.0 : -2.0;
+      ensureWaveLoop();
+    }
+  };
+
+  const canNudge = (index: number, delta: number): boolean => {
+    if (revealed || locked[index]) return false;
+    const next = nudgeIngredient(guess, index, delta, locked);
+    return !arraysEqual(next, guess);
+  };
+
+  const isDividerMovable = (dividerIdx: number): boolean => {
+    if (dividerIdx < 0 || dividerIdx >= ingredients.length - 1) return false;
+    let hasTopUnlocked = false;
+    for (let i = 0; i <= dividerIdx; i += 1) {
+      if (!locked[i]) {
+        hasTopUnlocked = true;
+        break;
+      }
+    }
+    let hasBottomUnlocked = false;
+    for (let i = dividerIdx + 1; i < ingredients.length; i += 1) {
+      if (!locked[i]) {
+        hasBottomUnlocked = true;
+        break;
+      }
+    }
+    return hasTopUnlocked && hasBottomUnlocked;
+  };
+
+  const clientYToSvgY = (clientY: number): number => {
+    const svg = svgRef.current;
+    if (!svg) return geo.liquidTop + geo.liquidHeight / 2;
+    const rect = svg.getBoundingClientRect();
+    if (rect.height <= 0) return geo.liquidTop + geo.liquidHeight / 2;
+    return ((clientY - rect.top) / rect.height) * geo.viewBoxH;
+  };
+
+  const resolveLayerDivider = (
+    layerIdx: number,
+    clientY: number,
+  ): number | null => {
+    const maxDiv = ingredients.length - 2;
+    if (maxDiv < 0) return null;
+    if (layerIdx === 0) return isDividerMovable(0) ? 0 : null;
+    if (layerIdx === ingredients.length - 1) {
+      return isDividerMovable(maxDiv) ? maxDiv : null;
+    }
+    const topDiv = layerIdx - 1;
+    const botDiv = layerIdx;
+    const topOk = isDividerMovable(topDiv);
+    const botOk = isDividerMovable(botDiv);
+    if (topOk && !botOk) return topDiv;
+    if (!topOk && botOk) return botDiv;
+    if (!topOk && !botOk) return null;
+    const svgY = clientYToSvgY(clientY);
+    const midY =
+      yourLayers[layerIdx]?.midY ?? geo.liquidTop + geo.liquidHeight / 2;
+    return svgY < midY ? topDiv : botDiv;
+  };
+
+  const handleLayerPointerDown = (
+    layerIdx: number,
+    e: React.PointerEvent<SVGGElement>,
+  ) => {
+    if (revealed) return;
+    const resolved = resolveLayerDivider(layerIdx, e.clientY);
+    if (resolved === null) return;
+    handleDividerPointerDown(resolved, e);
+  };
+
+  const handleLayerPointerMove = (
+    layerIdx: number,
+    e: React.PointerEvent<SVGGElement>,
+  ) => {
+    const session = dragSessionRef.current;
+    if (session && session.pointerId === e.pointerId) {
+      handleDividerPointerMove(session.divider, e);
+      return;
+    }
+    if (!revealed && e.pointerType !== 'touch') {
+      const resolved = resolveLayerDivider(layerIdx, e.clientY);
+      setHoveredDivider(resolved);
+    }
+  };
+
+  const handleLayerPointerUp = (e: React.PointerEvent<SVGGElement>) => {
+    const session = dragSessionRef.current;
+    if (session && session.pointerId === e.pointerId) {
+      finishPointerDrag(session.divider);
+    }
   };
 
   const handleCaliperKeyDown = (
@@ -1271,9 +1478,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     () =>
       computeSpacedCenters(
         yourLayers.map((l) => l.midY),
-        68,
-        34,
-        310,
+        74,
+        38,
+        322,
       ),
     [yourLayers],
   );
@@ -1281,7 +1488,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const rightCalloutYs = useMemo(
     () =>
       revealed && actual
-        ? computeSpacedCenters(finalTrueMidYs, 68, 34, 310)
+        ? computeSpacedCenters(finalTrueMidYs, 70, 38, 322)
         : [],
     [revealed, actual, finalTrueMidYs],
   );
@@ -1294,13 +1501,13 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
       : clamp((revealProgress - 0.2) / 0.65, 0, 1);
 
   return (
-    <div className="relative mx-auto w-full max-w-[760px]">
+    <div className="relative mx-auto w-full max-w-[780px]">
       <MaterialPatternDefs uid={uid} visuals={visuals} />
 
       {/* Centered floating SVG + overlay stage (no outer card or drafting mat box) */}
       <div
         className={`relative mx-auto w-full select-none ${
-          isDesktop ? 'aspect-[680/376]' : 'aspect-[360/340] max-w-[380px]'
+          isDesktop ? 'aspect-[728/376]' : 'aspect-[360/332] max-w-[380px]'
         }`}
       >
         <svg
@@ -1413,7 +1620,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
           {/* DESKTOP ARCHITECTURAL LEADER LINES (Left & Right) */}
           {isDesktop && (
             <g aria-hidden="true" pointerEvents="none">
-              {/* Left callout leader lines (unrevealed: 208 -> 242; revealed: 152 -> yourVesselX - 2) */}
+              {/* Left callout leader lines (unrevealed: 222 -> 266; revealed: 164 -> yourVesselX - 2) */}
               {yourLayers.map((layer, i) => {
                 const calloutY = leftCalloutYs[i] ?? layer.midY;
                 const isTouchedByDivider =
@@ -1422,10 +1629,10 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   (activeDivider === i || activeDivider + 1 === i);
                 const isActive = hoveredIndex === i || isTouchedByDivider;
 
-                const xStart = revealed ? 152 : 208;
-                const xEnd = revealed ? yourVesselX - 2 : 242;
-                const xElbow1 = revealed ? 156 : 216;
-                const xElbow2 = revealed ? Math.max(157, xEnd - 4) : 236;
+                const xStart = revealed ? 164 : 222;
+                const xEnd = revealed ? yourVesselX - 2 : 266;
+                const xElbow1 = revealed ? 170 : 230;
+                const xElbow2 = revealed ? Math.max(171, xEnd - 4) : 258;
                 const dPath = buildElbowLeaderPath(
                   xStart,
                   calloutY,
@@ -1474,7 +1681,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 );
               })}
 
-              {/* Right result callout leader lines (revealed only: 516 -> 528) */}
+              {/* Right result callout leader lines (revealed only: 546 -> 564) */}
               {revealed &&
                 actual &&
                 ingredients.map((ing, i) => {
@@ -1482,11 +1689,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   const calloutY = rightCalloutYs[i] ?? layerMidY;
                   const isActive = hoveredIndex === i;
                   const dPath = buildElbowLeaderPath(
-                    516,
+                    546,
                     layerMidY,
-                    520,
-                    524,
-                    528,
+                    552,
+                    558,
+                    564,
                     calloutY,
                   );
 
@@ -1509,7 +1716,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         strokeOpacity={isActive ? 1 : 0.85}
                       />
                       <circle
-                        cx={516}
+                        cx={546}
                         cy={layerMidY}
                         r={isActive ? 2.8 : 2.1}
                         fill={
@@ -1519,7 +1726,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         }
                       />
                       <circle
-                        cx={528}
+                        cx={564}
                         cy={calloutY}
                         r={isActive ? 3 : 2.3}
                         fill={
@@ -1610,7 +1817,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               fill="var(--cc-glass-bg)"
             />
 
-            {/* Clipped liquid layers */}
+            {/* Clipped liquid layers (entire layer body is directly draggable before reveal) */}
             <g clipPath={`url(#${uid}-clip-your)`}>
               {yourLayers.map((layer, i) => {
                 const isDimmed =
@@ -1621,9 +1828,20 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   <g
                     key={layer.ing.id}
                     onMouseEnter={() => onHoverIndex(i)}
-                    onMouseLeave={() => onHoverIndex(null)}
+                    onMouseLeave={() => {
+                      onHoverIndex(null);
+                      if (draggingDivider === null) {
+                        setHoveredDivider(null);
+                      }
+                    }}
+                    onPointerDown={(e) => handleLayerPointerDown(i, e)}
+                    onPointerMove={(e) => handleLayerPointerMove(i, e)}
+                    onPointerUp={handleLayerPointerUp}
+                    onPointerCancel={handleLayerPointerUp}
                     style={{
                       opacity: isDimmed ? 0.68 : 1,
+                      cursor: revealed ? 'default' : 'ns-resize',
+                      touchAction: revealed ? 'auto' : 'none',
                       transition: prefersReducedMotion
                         ? 'none'
                         : 'opacity var(--ui-dur-fast) var(--ui-ease-out)',
@@ -1727,37 +1945,50 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     {!revealed && (
                       <g
                         style={{
-                          opacity: isActive ? 1 : 0,
+                          opacity: isActive ? 1 : 0.78,
                           transition: prefersReducedMotion
                             ? 'none'
                             : 'opacity var(--ui-dur-fast) var(--ui-ease-out)',
                         }}
                       >
                         <rect
-                          x={centerX - 18}
-                          y={gripY - 5}
-                          width="36"
-                          height="10"
-                          rx="5"
+                          x={centerX - 15}
+                          y={gripY - 4.5}
+                          width="30"
+                          height="9"
+                          rx="4.5"
                           fill="var(--cc-surface-raised)"
-                          stroke="var(--cc-copper)"
-                          strokeWidth="1.5"
+                          fillOpacity={isActive ? 1 : 0.9}
+                          stroke={
+                            isActive
+                              ? 'var(--cc-copper)'
+                              : 'var(--cc-border-strong)'
+                          }
+                          strokeWidth={isActive ? 1.5 : 1.1}
                         />
                         <line
-                          x1={centerX - 7}
-                          y1={gripY - 1.5}
-                          x2={centerX + 7}
-                          y2={gripY - 1.5}
-                          stroke="var(--cc-copper)"
+                          x1={centerX - 6}
+                          y1={gripY - 1.3}
+                          x2={centerX + 6}
+                          y2={gripY - 1.3}
+                          stroke={
+                            isActive
+                              ? 'var(--cc-copper)'
+                              : 'var(--cc-ink-secondary)'
+                          }
                           strokeWidth="1.15"
                           strokeLinecap="round"
                         />
                         <line
-                          x1={centerX - 7}
-                          y1={gripY + 1.5}
-                          x2={centerX + 7}
-                          y2={gripY + 1.5}
-                          stroke="var(--cc-copper)"
+                          x1={centerX - 6}
+                          y1={gripY + 1.3}
+                          x2={centerX + 6}
+                          y2={gripY + 1.3}
+                          stroke={
+                            isActive
+                              ? 'var(--cc-copper)'
+                              : 'var(--cc-ink-secondary)'
+                          }
                           strokeWidth="1.15"
                           strokeLinecap="round"
                         />
@@ -2200,7 +2431,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               const calloutY = leftCalloutYs[i] ?? yourLayers[i]?.midY ?? 150;
               const topPct = (calloutY / geo.viewBoxH) * 100;
               const leftPct = 0;
-              const widthPct = ((revealed ? 156 : 216) / geo.viewBoxW) * 100;
+              const widthPct = ((revealed ? 164 : 222) / geo.viewBoxW) * 100;
+              const canDec = canNudge(i, -1);
+              const canInc = canNudge(i, 1);
 
               return (
                 <div
@@ -2229,44 +2462,26 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       ? 'none'
                       : 'top var(--ui-dur-fast) var(--ui-ease-out), border-color var(--ui-dur-fast) var(--ui-ease-out), background-color var(--ui-dur-fast) var(--ui-ease-out)',
                   }}
-                  className="pointer-events-auto absolute flex items-center gap-1.5 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
+                  className="pointer-events-auto absolute flex flex-col gap-1 rounded-[12px] border bg-[var(--cc-surface)]/86 px-2.5 py-1.5 shadow-xs backdrop-blur-sm"
                 >
-                  <PigmentDot
-                    visual={visuals[i]}
-                    index={i}
-                    uid={uid}
-                    size={16}
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="line-clamp-2 text-[11.5px] font-semibold leading-[1.15]"
-                      style={{ color: 'var(--cc-ink)' }}
-                    >
-                      {ing.name}
-                    </div>
-                    <p
-                      title={ing.descriptor}
-                      className="mt-0.5 line-clamp-2 text-[10px] leading-[1.2]"
-                      style={{ color: 'var(--cc-ink-secondary)' }}
-                    >
-                      {ing.descriptor}
-                    </p>
-                  </div>
-
-                  {!revealed && (
-                    <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <PigmentDot
+                        visual={visuals[i]}
+                        index={i}
+                        uid={uid}
+                        size={15}
+                      />
                       <span
-                        className="font-mono-num min-w-[2.15rem] text-right text-[13px] font-semibold transition-[color] duration-150"
-                        style={{
-                          color: isTouchedByDivider
-                            ? 'var(--cc-copper)'
-                            : 'var(--cc-ink)',
-                        }}
+                        title={ing.name}
+                        className="truncate text-[11.5px] font-semibold leading-tight"
+                        style={{ color: 'var(--cc-ink)' }}
                       >
-                        {currentPct}%
+                        {ing.name}
                       </span>
+                    </div>
 
+                    {!revealed && (
                       <button
                         type="button"
                         onClick={() => onToggleLock(i)}
@@ -2286,7 +2501,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                               ? `Unlock ${ing.name}`
                               : `Lock ${ing.name} proportion`
                         }
-                        className="ui-press hit-target-44 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="ui-press flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
                         style={{
                           backgroundColor: isLocked
                             ? 'var(--cc-copper-soft)'
@@ -2295,25 +2510,72 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                             ? 'var(--cc-copper)'
                             : 'var(--cc-border)',
                           color: isLocked
-                            ? 'var(--cc-copper)'
+                            ? 'var(--cc-copper-ink)'
                             : 'var(--cc-muted)',
                         }}
                       >
                         {isLocked ? (
                           <Lock
-                            size={14}
+                            size={12}
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
                         ) : (
                           <Unlock
-                            size={14}
+                            size={12}
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
                         )}
                       </button>
+                    )}
+                  </div>
+
+                  {!revealed ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        title={ing.descriptor}
+                        className="min-w-0 flex-1 truncate text-[10px] leading-tight"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      >
+                        {ing.descriptor}
+                      </p>
+
+                      <div className="flex shrink-0 items-center gap-0.5 rounded-[8px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/80 p-0.5">
+                        <NudgeButton
+                          direction="down"
+                          ingredientName={ing.name}
+                          disabled={!canDec}
+                          onNudge={(step) => handleNudge(i, step)}
+                          sizeClass="h-6 w-6"
+                        />
+                        <span
+                          className="font-mono-num min-w-[2.25rem] text-center text-[12px] font-semibold transition-[color] duration-150"
+                          style={{
+                            color: isTouchedByDivider
+                              ? 'var(--cc-copper-ink)'
+                              : 'var(--cc-ink)',
+                          }}
+                        >
+                          {currentPct}%
+                        </span>
+                        <NudgeButton
+                          direction="up"
+                          ingredientName={ing.name}
+                          disabled={!canInc}
+                          onNudge={(step) => handleNudge(i, step)}
+                          sizeClass="h-6 w-6"
+                        />
+                      </div>
                     </div>
+                  ) : (
+                    <p
+                      title={ing.descriptor}
+                      className="line-clamp-2 text-[10px] leading-[1.2]"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      {ing.descriptor}
+                    </p>
                   )}
                 </div>
               );
@@ -2338,8 +2600,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
               const calloutY = rightCalloutYs[i] ?? finalTrueMidYs[i] ?? 150;
               const topPct = (calloutY / geo.viewBoxH) * 100;
-              const leftPct = (528 / geo.viewBoxW) * 100;
-              const widthPct = (148 / geo.viewBoxW) * 100;
+              const leftPct = (564 / geo.viewBoxW) * 100;
+              const widthPct = (164 / geo.viewBoxW) * 100;
 
               return (
                 <div
@@ -2420,7 +2682,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
           </div>
         )}
 
-        {/* Accessible HTML Overlay Copper Caliper Handles (>= 44x44px hit targets) */}
+        {/* Accessible HTML Overlay Copper Drag Handles (>= 44x44px hit targets) */}
         {!revealed &&
           ingredients.slice(0, -1).map((ingAbove, d) => {
             const ingBelow = ingredients[d + 1];
@@ -2438,102 +2700,130 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             const isDragging = draggingDivider === d;
             const isCaliperActive = activeDivider === d;
             const bothLocked = Boolean(locked[d] && locked[d + 1]);
+            const isCoachTarget = showDragCoach && d === 0 && !bothLocked;
+            const shouldBeckon =
+              isCoachTarget && !prefersReducedMotion && !isCaliperActive;
 
             return (
-              <div
-                key={`handle-${ingAbove.id}-${ingBelow.id}`}
-                role="slider"
-                tabIndex={0}
-                aria-label={`Adjust boundary between ${ingAbove.name} and ${ingBelow.name}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={cumPct}
-                aria-valuetext={`${ingAbove.name} ${guess[d]}%, ${ingBelow.name} ${guess[d + 1]}%`}
-                aria-orientation="vertical"
-                onPointerDown={(e) => handleDividerPointerDown(d, e)}
-                onPointerMove={(e) => handleDividerPointerMove(d, e)}
-                onPointerUp={() => finishPointerDrag(d)}
-                onPointerCancel={() => finishPointerDrag(d)}
-                onKeyDown={(e) => handleCaliperKeyDown(d, e)}
-                onPointerEnter={(e) => {
-                  if (e.pointerType !== 'touch') {
-                    setHoveredDivider(d);
-                  }
-                }}
-                onPointerLeave={() => {
-                  if (draggingDivider !== d) {
-                    setHoveredDivider((prev) => (prev === d ? null : prev));
-                  }
-                }}
-                onFocus={() => setHoveredDivider(d)}
-                onBlur={() =>
-                  setHoveredDivider((prev) => (prev === d ? null : prev))
-                }
-                style={{
-                  top: `${topPct}%`,
-                  left: `${leftPct}%`,
-                  transform: 'translate(-50%, -50%)',
-                  touchAction: 'none',
-                }}
-                className={`group absolute flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-copper)] ${
-                  isDragging
-                    ? 'z-30 cursor-grabbing'
-                    : 'z-20 cursor-grab'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-[20px] w-[30px] items-center justify-center rounded-full border shadow-sm transition-[transform,background-color,border-color] duration-150 ${
-                    prefersReducedMotion
-                      ? ''
-                      : isCaliperActive
-                        ? 'scale-105'
-                        : 'group-hover:scale-105'
-                  }`}
-                  style={{
-                    backgroundColor: isDragging
-                      ? 'var(--cc-copper)'
-                      : isCaliperActive
-                        ? 'var(--cc-copper-soft)'
-                        : 'var(--cc-surface-raised)',
-                    borderColor: 'var(--cc-copper)',
-                    color: isDragging
-                      ? 'var(--cc-primary-ink)'
-                      : 'var(--cc-copper)',
+              <React.Fragment key={`handle-${ingAbove.id}-${ingBelow.id}`}>
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={`Drag up or down to adjust ${ingAbove.name} and ${ingBelow.name}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={cumPct}
+                  aria-valuetext={`${ingAbove.name} ${guess[d]}%, ${ingBelow.name} ${guess[d + 1]}%`}
+                  aria-orientation="vertical"
+                  onPointerDown={(e) => handleDividerPointerDown(d, e)}
+                  onPointerMove={(e) => handleDividerPointerMove(d, e)}
+                  onPointerUp={() => finishPointerDrag(d)}
+                  onPointerCancel={() => finishPointerDrag(d)}
+                  onKeyDown={(e) => handleCaliperKeyDown(d, e)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      setHoveredDivider(d);
+                    }
                   }}
+                  onPointerLeave={() => {
+                    if (draggingDivider !== d) {
+                      setHoveredDivider((prev) => (prev === d ? null : prev));
+                    }
+                  }}
+                  onFocus={() => setHoveredDivider(d)}
+                  onBlur={() =>
+                    setHoveredDivider((prev) => (prev === d ? null : prev))
+                  }
+                  style={{
+                    top: `${topPct}%`,
+                    left: `${leftPct}%`,
+                    transform: 'translate(-50%, -50%)',
+                    touchAction: 'none',
+                  }}
+                  className={`group absolute flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-copper)] ${
+                    isDragging
+                      ? 'z-30 cursor-grabbing'
+                      : 'z-20 cursor-grab'
+                  }`}
                 >
-                  {bothLocked ? (
-                    <Lock size={11} strokeWidth={1.75} />
-                  ) : (
-                    <svg
-                      width="14"
-                      height="10"
-                      viewBox="0 0 14 10"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <line
-                        x1="2"
-                        y1="3"
-                        x2="12"
-                        y2="3"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1="2"
-                        y1="7"
-                        x2="12"
-                        y2="7"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  )}
-                </span>
-              </div>
+                  <span
+                    key={
+                      isCoachTarget && coachNudgePulse > 0
+                        ? `nudge-${coachNudgePulse}`
+                        : 'thumb'
+                    }
+                    aria-hidden="true"
+                    className={`flex h-[32px] w-[28px] items-center justify-center rounded-[9px] border shadow-sm transition-[transform,background-color,border-color,box-shadow] duration-150 ${
+                      prefersReducedMotion
+                        ? ''
+                        : isCoachTarget && coachNudgePulse > 0
+                          ? 'cc-coach-nudge'
+                          : shouldBeckon
+                            ? 'cc-handle-beckon'
+                            : isCaliperActive
+                              ? 'scale-105'
+                              : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105'
+                    }`}
+                    style={{
+                      backgroundColor: bothLocked
+                        ? 'var(--cc-surface-subtle)'
+                        : isDragging || isCaliperActive || isCoachTarget
+                          ? 'var(--cc-copper)'
+                          : 'var(--cc-copper)',
+                      borderColor: bothLocked
+                        ? 'var(--cc-border-strong)'
+                        : 'var(--cc-surface)',
+                      color: bothLocked
+                        ? 'var(--cc-muted)'
+                        : 'var(--cc-primary-ink)',
+                      boxShadow: bothLocked
+                        ? 'none'
+                        : isCaliperActive || isCoachTarget
+                          ? '0 0 0 2px var(--cc-copper), 0 4px 10px -4px rgba(24, 16, 10, 0.35)'
+                          : '0 2px 6px -2px rgba(24, 16, 10, 0.28)',
+                      opacity: bothLocked ? 0.85 : isDragging ? 1 : 0.96,
+                    }}
+                  >
+                    {bothLocked ? (
+                      <Lock size={12} strokeWidth={2} />
+                    ) : (
+                      <ChevronsUpDown size={15} strokeWidth={2.2} />
+                    )}
+                  </span>
+                </div>
+
+                {/* First-time anchored "Drag" callout beside/above the top handle */}
+                {isCoachTarget && (
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute z-30 flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--cc-copper)] bg-[var(--cc-surface-raised)] font-semibold text-[var(--cc-copper-ink)] shadow-sm ${
+                      isDesktop
+                        ? 'px-2.5 py-1 text-[11.5px]'
+                        : 'px-2 py-0.5 text-[11px]'
+                    }`}
+                    style={
+                      isDesktop
+                        ? {
+                            top: `${topPct}%`,
+                            left: `calc(${leftPct}% + 22px)`,
+                            transform: 'translateY(-50%)',
+                          }
+                        : {
+                            top: `calc(${topPct}% - 22px)`,
+                            right: '2px',
+                            transform: 'translateY(-100%)',
+                          }
+                    }
+                  >
+                    <ChevronsUpDown
+                      size={12}
+                      strokeWidth={2}
+                      className="shrink-0 text-[var(--cc-copper)]"
+                    />
+                    <span>{isDesktop ? 'Drag up or down' : 'Drag'}</span>
+                  </div>
+                )}
+              </React.Fragment>
             );
           })}
 
@@ -2590,23 +2880,25 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
       {/* Primary Action Slot directly beneath the cylinder (especially reachable on mobile) */}
       {!revealed && actionSlot && (
-        <div className="-mt-3.5 flex w-full flex-col items-center gap-1.5 sm:-mt-6">
+        <div className="relative z-20 -mt-3 flex w-full flex-col items-center gap-1.5 sm:-mt-4">
           {actionSlot}
         </div>
       )}
 
-      {/* MOBILE COMPACT TRANSLUCENT MICRO-LEGEND (< 640px) */}
+      {/* MOBILE COMPACT TRANSLUCENT INGREDIENT CONTROLS (< 768px) */}
       {!isDesktop && (
         <div
           role="list"
           aria-label="Formula ingredients"
-          className="mt-3 grid grid-cols-1 gap-1.5 min-[520px]:grid-cols-2"
+          className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
         >
           {ingredients.map((ing, i) => {
             const currentPct = guess[i] ?? 0;
             const actualPct = actual?.[i];
             const isLocked = Boolean(locked[i]);
             const canToggleLock = isLocked || unlockedCount > 2;
+            const canDec = canNudge(i, -1);
+            const canInc = canNudge(i, 1);
             const isHovered = hoveredIndex === i;
             const isTouchedByDivider =
               !revealed &&
@@ -2638,7 +2930,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       ? 'var(--cc-copper)'
                       : 'var(--cc-border)',
                 }}
-                className="flex min-h-[44px] items-center justify-between gap-2 rounded-[12px] border bg-[var(--cc-surface)]/80 px-2.5 py-1.5 backdrop-blur-sm transition-[border-color,background-color] duration-150"
+                className="flex min-h-[48px] items-center justify-between gap-2 rounded-[12px] border bg-[var(--cc-surface)]/86 px-2.5 py-1.5 backdrop-blur-sm transition-[border-color,background-color] duration-150"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <PigmentDot
@@ -2647,26 +2939,50 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     uid={uid}
                     size={16}
                   />
-                  <span
-                    className="truncate text-[13px] font-semibold"
-                    style={{ color: 'var(--cc-ink)' }}
-                  >
-                    {ing.name}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="truncate text-[13px] font-semibold leading-tight"
+                      style={{ color: 'var(--cc-ink)' }}
+                    >
+                      {ing.name}
+                    </div>
+                    <p
+                      className="truncate text-[10.5px] leading-tight"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      {ing.descriptor}
+                    </p>
+                  </div>
                 </div>
 
                 {!revealed ? (
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span
-                      className="font-mono-num min-w-[2.5rem] text-right text-[14px] font-semibold transition-[color] duration-150"
-                      style={{
-                        color: isTouchedByDivider
-                          ? 'var(--cc-copper)'
-                          : 'var(--cc-ink)',
-                      }}
-                    >
-                      {currentPct}%
-                    </span>
+                    <div className="flex items-center gap-0.5 rounded-[9px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/80 p-0.5">
+                      <NudgeButton
+                        direction="down"
+                        ingredientName={ing.name}
+                        disabled={!canDec}
+                        onNudge={(step) => handleNudge(i, step)}
+                        sizeClass="h-8 w-8 min-[360px]:h-9 min-[360px]:w-9"
+                      />
+                      <span
+                        className="font-mono-num min-w-[2.3rem] text-center text-[13.5px] font-semibold transition-[color] duration-150"
+                        style={{
+                          color: isTouchedByDivider
+                            ? 'var(--cc-copper-ink)'
+                            : 'var(--cc-ink)',
+                        }}
+                      >
+                        {currentPct}%
+                      </span>
+                      <NudgeButton
+                        direction="up"
+                        ingredientName={ing.name}
+                        disabled={!canInc}
+                        onNudge={(step) => handleNudge(i, step)}
+                        sizeClass="h-8 w-8 min-[360px]:h-9 min-[360px]:w-9"
+                      />
+                    </div>
 
                     <button
                       type="button"
@@ -2687,7 +3003,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                             ? `Unlock ${ing.name}`
                             : `Lock ${ing.name} proportion`
                       }
-                      className="ui-press hit-target-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40 min-[360px]:h-9 min-[360px]:w-9"
                       style={{
                         backgroundColor: isLocked
                           ? 'var(--cc-copper-soft)'
@@ -2696,7 +3012,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                           ? 'var(--cc-copper)'
                           : 'var(--cc-border)',
                         color: isLocked
-                          ? 'var(--cc-copper)'
+                          ? 'var(--cc-copper-ink)'
                           : 'var(--cc-muted)',
                       }}
                     >

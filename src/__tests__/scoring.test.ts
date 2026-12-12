@@ -14,12 +14,14 @@ import {
   loadCompletedEditions,
   loadDailyProgress,
   loadMuted,
+  loadOnboardingDone,
   loadStats,
   loadTheme,
   recordEditionCompletion,
   saveArchiveProgress,
   saveDailyProgress,
   saveMuted,
+  saveOnboardingDone,
   saveTheme,
 } from '../lib/storage';
 import type { RoundResult } from '../types/game';
@@ -184,6 +186,7 @@ describe('storage (SSR safe & localStorage persistence)', () => {
     expect(progress.draftGuesses[0]).toEqual([25, 25, 25, 25]);
     expect(loadTheme()).toBe('light');
     expect(loadMuted()).toBe(false);
+    expect(loadOnboardingDone()).toBe(false);
     expect(loadStats().editionsCompleted).toBe(0);
     expect(loadCompletedEditions()).toEqual({});
   });
@@ -238,6 +241,8 @@ describe('storage (SSR safe & localStorage persistence)', () => {
       expect(loadTheme()).toBe('dark');
       saveMuted(true);
       expect(loadMuted()).toBe(true);
+      saveOnboardingDone(true);
+      expect(loadOnboardingDone()).toBe(true);
 
       const s1 = recordEditionCompletion('2026-12-01', 1, 430, true);
       expect(s1.currentStreak).toBe(1);

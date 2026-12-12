@@ -466,7 +466,7 @@ export function HomePage({
 
         {/* Krillion / Farflung-style naked monospace rule line floating straight on the canvas */}
         <p className="mt-4 font-mono-num text-[12px] tracking-[0.02em] text-[var(--cc-ink-secondary)] sm:text-[13px]">
-          {ROUNDS_PER_EDITION} specimens. drag to pour. closer ratios score higher.
+          {ROUNDS_PER_EDITION} specimens. drag to guess the mix. closer ratios score higher.
         </p>
 
         {/* Spoiler-free engraved progress markers if mid-way through today */}
