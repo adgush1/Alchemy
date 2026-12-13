@@ -118,7 +118,10 @@ function hydrateProgress(
       candidateResult &&
       candidateResult.puzzleId === puzzle.id &&
       Array.isArray(candidateResult.actual) &&
-      candidateResult.actual.length === len
+      candidateResult.actual.length === len &&
+      candidateResult.actual.every(
+        (val, idx) => val === puzzle.ingredients[idx]?.percentage
+      )
     ) {
       validResults[index] = candidateResult;
     }

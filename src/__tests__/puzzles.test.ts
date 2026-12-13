@@ -176,6 +176,24 @@ describe('PUZZLES dataset integrity', () => {
       }
     }
   });
+
+  it('distributes the highest-percentage ingredient randomly across layer positions', () => {
+    const maxIndexCounts = [0, 0, 0, 0];
+    for (const puzzle of PUZZLES) {
+      let maxIdx = 0;
+      for (let i = 1; i < puzzle.ingredients.length; i++) {
+        if (puzzle.ingredients[i].percentage > puzzle.ingredients[maxIdx].percentage) {
+          maxIdx = i;
+        }
+      }
+      maxIndexCounts[maxIdx] += 1;
+    }
+    // Highest layer should NOT always be index 0; every position 0..3 should appear
+    expect(maxIndexCounts[0]).toBeLessThan(PUZZLES.length * 0.4);
+    expect(maxIndexCounts[1]).toBeGreaterThan(5);
+    expect(maxIndexCounts[2]).toBeGreaterThan(5);
+    expect(maxIndexCounts[3]).toBeGreaterThan(5);
+  });
 });
 
 describe('Date and Edition helpers', () => {

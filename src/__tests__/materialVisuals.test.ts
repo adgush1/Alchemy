@@ -66,51 +66,53 @@ describe('materialVisuals WCAG contrast & puzzle coverage', () => {
     }
   });
 
-  it('maps iconic specimens to realistic materials', () => {
-    const oreo = PUZZLES.find((p) => p.title === 'Oreo Cookie');
-    expect(oreo).toBeDefined();
-    const oreoVisuals = resolvePuzzleVisuals(oreo!.ingredients, 'light');
-    expect(oreoVisuals[0].presetId).toBe('sugar-crystal');
-    expect(oreoVisuals[1].presetId).toBe('cocoa-dark');
-    expect(oreoVisuals[2].presetId).toBe('golden-oil');
+  it('maps iconic specimens to realistic materials regardless of shuffled layer order', () => {
+    const presetById = (
+      puzzle: (typeof PUZZLES)[number] | undefined,
+    ): Record<string, string> => {
+      expect(puzzle).toBeDefined();
+      const visuals = resolvePuzzleVisuals(puzzle!.ingredients, 'light');
+      const map: Record<string, string> = {};
+      puzzle!.ingredients.forEach((ing, idx) => {
+        map[ing.id] = visuals[idx].presetId;
+      });
+      return map;
+    };
 
-    const gold = PUZZLES.find((p) => p.title === '14-Karat Yellow Gold');
-    expect(gold).toBeDefined();
-    const goldVisuals = resolvePuzzleVisuals(gold!.ingredients, 'light');
-    expect(goldVisuals.map((v) => v.presetId)).toEqual([
-      'pure-gold',
-      'silver-metal',
-      'copper-metal',
-    ]);
+    const oreoMap = presetById(PUZZLES.find((p) => p.title === 'Oreo Cookie'));
+    expect(oreoMap['sugar']).toBe('sugar-crystal');
+    expect(oreoMap['flour-cocoa']).toBe('cocoa-dark');
+    expect(oreoMap['oil']).toBe('golden-oil');
 
-    const sneakers = PUZZLES.find((p) => p.title === 'A $100 Pair of Sneakers');
-    expect(sneakers).toBeDefined();
-    const sneakerVisuals = resolvePuzzleVisuals(sneakers!.ingredients, 'light');
-    expect(sneakerVisuals.map((v) => v.presetId)).toEqual([
-      'cash-green',
-      'berry-plum',
-      'coral-plastic',
-      'ocean-deep',
-    ]);
+    const goldMap = presetById(
+      PUZZLES.find((p) => p.title === '14-Karat Yellow Gold'),
+    );
+    expect(goldMap['gold']).toBe('pure-gold');
+    expect(goldMap['silver']).toBe('silver-metal');
+    expect(goldMap['copper']).toBe('copper-metal');
 
-    const burger = PUZZLES.find((p) => p.title === 'Big Mac Burger');
-    expect(burger).toBeDefined();
-    const burgerVisuals = resolvePuzzleVisuals(burger!.ingredients, 'light');
-    expect(burgerVisuals.map((v) => v.presetId)).toEqual([
-      'roasted-beef',
-      'toasted-bun',
-      'leaf-green',
-      'cheese-gold',
-    ]);
+    const sneakerMap = presetById(
+      PUZZLES.find((p) => p.title === 'A $100 Pair of Sneakers'),
+    );
+    expect(sneakerMap['retail-margin']).toBe('cash-green');
+    expect(sneakerMap['brand-marketing']).toBe('berry-plum');
+    expect(sneakerMap['factory-cost']).toBe('coral-plastic');
+    expect(sneakerMap['freight-tariffs']).toBe('ocean-deep');
 
-    const trashBin = PUZZLES.find((p) => p.id === 'ed11-trash-bin');
-    expect(trashBin).toBeDefined();
-    const trashBinVisuals = resolvePuzzleVisuals(trashBin!.ingredients, 'light');
-    expect(trashBinVisuals.map((v) => v.presetId)).toEqual([
-      'denim-twill',
-      'leaf-green',
-      'coral-plastic',
-      'cedar-wood',
-    ]);
+    const burgerMap = presetById(
+      PUZZLES.find((p) => p.title === 'Big Mac Burger'),
+    );
+    expect(burgerMap['beef-patties']).toBe('roasted-beef');
+    expect(burgerMap['sesame-bun']).toBe('toasted-bun');
+    expect(burgerMap['lettuce-pickles']).toBe('leaf-green');
+    expect(burgerMap['sauce-cheese']).toBe('cheese-gold');
+
+    const trashBinMap = presetById(
+      PUZZLES.find((p) => p.id === 'ed11-trash-bin'),
+    );
+    expect(trashBinMap['clothes-junk']).toBe('denim-twill');
+    expect(trashBinMap['food-scraps']).toBe('leaf-green');
+    expect(trashBinMap['plastic-wrappers']).toBe('coral-plastic');
+    expect(trashBinMap['soiled-paper']).toBe('cedar-wood');
   });
 });
