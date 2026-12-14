@@ -52,18 +52,18 @@ interface StageGeometry {
 }
 
 const DESKTOP_GEO: StageGeometry = {
-  viewBoxW: 728,
-  viewBoxH: 376,
+  viewBoxW: 900,
+  viewBoxH: 382,
   singleVesselW: 192,
-  twinVesselW: 152,
+  twinVesselW: 160,
   liquidTop: 30,
-  liquidBottom: 330,
-  liquidHeight: 300,
-  singleVesselX: 268, // 268..460 dead-center (center 364 of 728)
-  leftVesselX: 184, // 184..336
-  rightVesselX: 392, // 392..544
-  caliperBaseOffset: 30, // 490, 522, 554
-  caliperStep: 32,
+  liquidBottom: 334,
+  liquidHeight: 304,
+  singleVesselX: 354, // 354..546 dead-center (center 450 of 900)
+  leftVesselX: 256, // 256..416
+  rightVesselX: 484, // 484..644 (center 450 of 900)
+  caliperBaseOffset: 32, // 578, 612, 646
+  caliperStep: 34,
 };
 
 const MOBILE_GEO: StageGeometry = {
@@ -596,7 +596,7 @@ const PigmentDot: React.FC<{
       rx="5.5"
       fill="none"
       stroke="var(--cc-ink)"
-      strokeOpacity="0.2"
+      strokeOpacity="0.34"
     />
   </svg>
 );
@@ -799,7 +799,8 @@ const NudgeButton: React.FC<{
     if (disabled) clearTimers();
   }, [disabled]);
 
-  const delta = direction === 'up' ? 1 : -1;
+  const delta = direction === 'up' ? 5 : -5;
+  const fineDelta = direction === 'up' ? 1 : -1;
 
   return (
     <button
@@ -807,13 +808,13 @@ const NudgeButton: React.FC<{
       disabled={disabled}
       aria-label={
         direction === 'up'
-          ? `Increase ${ingredientName} by 1%`
-          : `Decrease ${ingredientName} by 1%`
+          ? `Increase ${ingredientName} by 5%`
+          : `Decrease ${ingredientName} by 5%`
       }
       title={
         direction === 'up'
-          ? `Increase ${ingredientName} (hold to pour, Shift+click for +5%)`
-          : `Decrease ${ingredientName} (hold to pour, Shift+click for −5%)`
+          ? `Increase ${ingredientName} by 5% (hold to pour, Shift+click for +1%)`
+          : `Decrease ${ingredientName} by 5% (hold to pour, Shift+click for −1%)`
       }
       onPointerDown={(e) => {
         if (disabled || e.button !== 0) return;
@@ -824,7 +825,7 @@ const NudgeButton: React.FC<{
           onNudgeRef.current(delta);
           holdIntervalRef.current = window.setInterval(() => {
             onNudgeRef.current(delta);
-          }, 70);
+          }, 140);
         }, 340);
       }}
       onPointerUp={clearTimers}
@@ -836,7 +837,7 @@ const NudgeButton: React.FC<{
           didHoldRef.current = false;
           return;
         }
-        const step = e.shiftKey ? delta * 5 : delta;
+        const step = e.shiftKey ? fineDelta : delta;
         onNudgeRef.current(step);
       }}
       className={`ui-press flex shrink-0 items-center justify-center rounded-[6px] border border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-ink)] transition-[background-color,border-color,color,opacity] duration-150 hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] disabled:cursor-not-allowed disabled:opacity-35 ${sizeClass}`}
@@ -1478,9 +1479,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     () =>
       computeSpacedCenters(
         yourLayers.map((l) => l.midY),
-        74,
-        38,
-        322,
+        80,
+        40,
+        326,
       ),
     [yourLayers],
   );
@@ -1488,7 +1489,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const rightCalloutYs = useMemo(
     () =>
       revealed && actual
-        ? computeSpacedCenters(finalTrueMidYs, 70, 38, 322)
+        ? computeSpacedCenters(finalTrueMidYs, 76, 40, 326)
         : [],
     [revealed, actual, finalTrueMidYs],
   );
@@ -1501,13 +1502,13 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
       : clamp((revealProgress - 0.2) / 0.65, 0, 1);
 
   return (
-    <div className="relative mx-auto w-full max-w-[780px]">
+    <div className="relative mx-auto w-full max-w-[920px]">
       <MaterialPatternDefs uid={uid} visuals={visuals} />
 
       {/* Centered floating SVG + overlay stage (no outer card or drafting mat box) */}
       <div
         className={`relative mx-auto w-full select-none ${
-          isDesktop ? 'aspect-[728/376]' : 'aspect-[360/332] max-w-[380px]'
+          isDesktop ? 'aspect-[900/382]' : 'aspect-[360/332] max-w-[380px]'
         }`}
       >
         <svg
@@ -1620,7 +1621,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
           {/* DESKTOP ARCHITECTURAL LEADER LINES (Left & Right) */}
           {isDesktop && (
             <g aria-hidden="true" pointerEvents="none">
-              {/* Left callout leader lines (unrevealed: 222 -> 266; revealed: 164 -> yourVesselX - 2) */}
+              {/* Left callout leader lines (unrevealed: 290 -> 352; revealed: 218 -> yourVesselX - 2) */}
               {yourLayers.map((layer, i) => {
                 const calloutY = leftCalloutYs[i] ?? layer.midY;
                 const isTouchedByDivider =
@@ -1629,10 +1630,10 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   (activeDivider === i || activeDivider + 1 === i);
                 const isActive = hoveredIndex === i || isTouchedByDivider;
 
-                const xStart = revealed ? 164 : 222;
-                const xEnd = revealed ? yourVesselX - 2 : 266;
-                const xElbow1 = revealed ? 170 : 230;
-                const xElbow2 = revealed ? Math.max(171, xEnd - 4) : 258;
+                const xStart = revealed ? 218 : 290;
+                const xEnd = revealed ? yourVesselX - 2 : 352;
+                const xElbow1 = revealed ? 228 : 302;
+                const xElbow2 = revealed ? Math.max(230, xEnd - 8) : 316;
                 const dPath = buildElbowLeaderPath(
                   xStart,
                   calloutY,
@@ -1652,8 +1653,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                           ? 'var(--cc-copper)'
                           : 'var(--cc-border-strong)'
                       }
-                      strokeWidth={isActive ? 1.75 : 1.15}
-                      strokeOpacity={isActive ? 1 : 0.85}
+                      strokeWidth={isActive ? 1.75 : 1.1}
+                      strokeOpacity={isActive ? 1 : 0.72}
                     />
                     <circle
                       cx={xStart}
@@ -1681,7 +1682,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 );
               })}
 
-              {/* Right result callout leader lines (revealed only: 546 -> 564) */}
+              {/* Right result callout leader lines (revealed only: 646 -> 682) */}
               {revealed &&
                 actual &&
                 ingredients.map((ing, i) => {
@@ -1689,11 +1690,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   const calloutY = rightCalloutYs[i] ?? layerMidY;
                   const isActive = hoveredIndex === i;
                   const dPath = buildElbowLeaderPath(
-                    546,
+                    646,
                     layerMidY,
-                    552,
-                    558,
-                    564,
+                    656,
+                    670,
+                    682,
                     calloutY,
                   );
 
@@ -1712,11 +1713,11 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                             ? 'var(--cc-copper)'
                             : 'var(--cc-border-strong)'
                         }
-                        strokeWidth={isActive ? 1.75 : 1.15}
-                        strokeOpacity={isActive ? 1 : 0.85}
+                        strokeWidth={isActive ? 1.75 : 1.1}
+                        strokeOpacity={isActive ? 1 : 0.72}
                       />
                       <circle
-                        cx={546}
+                        cx={646}
                         cy={layerMidY}
                         r={isActive ? 2.8 : 2.1}
                         fill={
@@ -1726,7 +1727,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         }
                       />
                       <circle
-                        cx={564}
+                        cx={682}
                         cy={calloutY}
                         r={isActive ? 3 : 2.3}
                         fill={
@@ -1789,7 +1790,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       strokeWidth="1.25"
                     />
                     <text
-                      x={yourVesselX - 15}
+                      x={yourVesselX - 14}
                       y={y + 3.2}
                       textAnchor="end"
                       className="font-mono-num"
@@ -1797,7 +1798,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       fontWeight="500"
                       fill="var(--cc-muted)"
                       stroke="var(--cc-canvas)"
-                      strokeWidth="3"
+                      strokeWidth="4.5"
                       paintOrder="stroke"
                     >
                       {tick}%
@@ -1945,50 +1946,42 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     {!revealed && (
                       <g
                         style={{
-                          opacity: isActive ? 1 : 0.78,
+                          opacity: isActive ? 1 : 0.42,
                           transition: prefersReducedMotion
                             ? 'none'
                             : 'opacity var(--ui-dur-fast) var(--ui-ease-out)',
                         }}
                       >
-                        <rect
-                          x={centerX - 15}
-                          y={gripY - 4.5}
-                          width="30"
-                          height="9"
-                          rx="4.5"
-                          fill="var(--cc-surface-raised)"
-                          fillOpacity={isActive ? 1 : 0.9}
-                          stroke={
-                            isActive
-                              ? 'var(--cc-copper)'
-                              : 'var(--cc-border-strong)'
-                          }
-                          strokeWidth={isActive ? 1.5 : 1.1}
-                        />
+                        {isActive && (
+                          <rect
+                            x={centerX - 16}
+                            y={gripY - 4}
+                            width="32"
+                            height="8"
+                            rx="4"
+                            fill="var(--cc-surface-raised)"
+                            fillOpacity="0.94"
+                            stroke="var(--cc-copper)"
+                            strokeWidth="1.25"
+                          />
+                        )}
                         <line
-                          x1={centerX - 6}
-                          y1={gripY - 1.3}
-                          x2={centerX + 6}
-                          y2={gripY - 1.3}
-                          stroke={
-                            isActive
-                              ? 'var(--cc-copper)'
-                              : 'var(--cc-ink-secondary)'
-                          }
+                          x1={centerX - 7}
+                          y1={gripY - 1.1}
+                          x2={centerX + 7}
+                          y2={gripY - 1.1}
+                          stroke={isActive ? 'var(--cc-copper)' : 'white'}
+                          strokeOpacity={isActive ? 1 : 0.72}
                           strokeWidth="1.15"
                           strokeLinecap="round"
                         />
                         <line
-                          x1={centerX - 6}
-                          y1={gripY + 1.3}
-                          x2={centerX + 6}
-                          y2={gripY + 1.3}
-                          stroke={
-                            isActive
-                              ? 'var(--cc-copper)'
-                              : 'var(--cc-ink-secondary)'
-                          }
+                          x1={centerX - 7}
+                          y1={gripY + 1.1}
+                          x2={centerX + 7}
+                          y2={gripY + 1.1}
+                          stroke={isActive ? 'var(--cc-copper)' : 'rgba(20,18,16,0.55)'}
+                          strokeOpacity={isActive ? 1 : 0.75}
                           strokeWidth="1.15"
                           strokeLinecap="round"
                         />
@@ -2431,7 +2424,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
               const calloutY = leftCalloutYs[i] ?? yourLayers[i]?.midY ?? 150;
               const topPct = (calloutY / geo.viewBoxH) * 100;
               const leftPct = 0;
-              const widthPct = ((revealed ? 164 : 222) / geo.viewBoxW) * 100;
+              const widthPct = ((revealed ? 218 : 290) / geo.viewBoxW) * 100;
               const canDec = canNudge(i, -1);
               const canInc = canNudge(i, 1);
 
@@ -2460,21 +2453,25 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         : 'var(--cc-border)',
                     transition: prefersReducedMotion
                       ? 'none'
-                      : 'top var(--ui-dur-fast) var(--ui-ease-out), border-color var(--ui-dur-fast) var(--ui-ease-out), background-color var(--ui-dur-fast) var(--ui-ease-out)',
+                      : 'top var(--ui-dur-fast) var(--ui-ease-out), border-color var(--ui-dur-fast) var(--ui-ease-out), background-color var(--ui-dur-fast) var(--ui-ease-out), box-shadow var(--ui-dur-fast) var(--ui-ease-out)',
                   }}
-                  className="pointer-events-auto absolute flex flex-col gap-1 rounded-[12px] border bg-[var(--cc-surface)]/86 px-2.5 py-1.5 shadow-xs backdrop-blur-sm"
+                  className={`pointer-events-auto absolute flex flex-col gap-1.5 rounded-[13px] border bg-[var(--cc-surface)]/88 px-3 py-2 backdrop-blur-md ${
+                    isHovered || isTouchedByDivider
+                      ? 'shadow-[var(--cc-shadow-card)]'
+                      : 'shadow-xs'
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       <PigmentDot
                         visual={visuals[i]}
                         index={i}
                         uid={uid}
-                        size={15}
+                        size={16}
                       />
                       <span
                         title={ing.name}
-                        className="truncate text-[11.5px] font-semibold leading-tight"
+                        className="truncate text-[12.5px] font-semibold leading-tight"
                         style={{ color: 'var(--cc-ink)' }}
                       >
                         {ing.name}
@@ -2532,16 +2529,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   </div>
 
                   {!revealed ? (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2.5">
                       <p
                         title={ing.descriptor}
-                        className="min-w-0 flex-1 truncate text-[10px] leading-tight"
+                        className="line-clamp-2 min-w-0 flex-1 text-[10.5px] leading-[1.25]"
                         style={{ color: 'var(--cc-ink-secondary)' }}
                       >
                         {ing.descriptor}
                       </p>
 
-                      <div className="flex shrink-0 items-center gap-0.5 rounded-[8px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/80 p-0.5">
+                      <div className="flex shrink-0 items-center gap-0.5 rounded-[8px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/85 p-0.5">
                         <NudgeButton
                           direction="down"
                           ingredientName={ing.name}
@@ -2571,7 +2568,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   ) : (
                     <p
                       title={ing.descriptor}
-                      className="line-clamp-2 text-[10px] leading-[1.2]"
+                      className="line-clamp-2 text-[10.5px] leading-[1.28]"
                       style={{ color: 'var(--cc-ink-secondary)' }}
                     >
                       {ing.descriptor}
@@ -2600,8 +2597,8 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
               const calloutY = rightCalloutYs[i] ?? finalTrueMidYs[i] ?? 150;
               const topPct = (calloutY / geo.viewBoxH) * 100;
-              const leftPct = (564 / geo.viewBoxW) * 100;
-              const widthPct = (164 / geo.viewBoxW) * 100;
+              const leftPct = (682 / geo.viewBoxW) * 100;
+              const widthPct = (218 / geo.viewBoxW) * 100;
 
               return (
                 <div
@@ -2619,47 +2616,56 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       : 'var(--cc-border)',
                     transition: prefersReducedMotion
                       ? 'none'
-                      : 'border-color var(--ui-dur-fast) var(--ui-ease-out)',
+                      : 'border-color var(--ui-dur-fast) var(--ui-ease-out), box-shadow var(--ui-dur-fast) var(--ui-ease-out)',
                   }}
-                  className="pointer-events-auto absolute rounded-[12px] border bg-[var(--cc-surface)]/80 px-2 py-1.5 shadow-xs backdrop-blur-sm"
+                  className={`pointer-events-auto absolute overflow-hidden rounded-[13px] border bg-[var(--cc-surface)]/88 px-3 py-2 backdrop-blur-md ${
+                    isHovered ? 'shadow-[var(--cc-shadow-card)]' : 'shadow-xs'
+                  }`}
                 >
-                  <div className="flex flex-wrap items-center justify-center gap-1 text-[11px] leading-tight">
-                    <span
-                      className="font-mono-num font-medium"
-                      style={{ color: 'var(--cc-ink-secondary)' }}
-                    >
-                      <span
-                        className="font-sans text-[10px] font-normal"
-                        style={{ color: 'var(--cc-ink-secondary)' }}
-                      >
-                        Your{' '}
-                      </span>
-                      {currentPct}%
-                    </span>
-                    <ArrowRight
-                      size={11}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                      style={{ color: 'var(--cc-ink-secondary)' }}
-                    />
-                    <span
-                      className="font-mono-num font-semibold"
-                      style={{ color: 'var(--cc-ink)' }}
-                    >
-                      <span
-                        className="font-sans text-[10px] font-normal"
-                        style={{ color: 'var(--cc-ink-secondary)' }}
-                      >
-                        True{' '}
-                      </span>
-                      {actualPct ?? '—'}%
-                    </span>
-                  </div>
-
                   {deltaInfo && (
-                    <div className="mt-1 flex justify-center">
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-1.5 left-1 w-[3px] rounded-full"
+                      style={{ backgroundColor: deltaInfo.fg }}
+                    />
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pl-1.5 text-[11.5px] leading-tight">
+                    <div className="flex items-center gap-1">
                       <span
-                        className="ui-badge-pop font-mono-num inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
+                        className="font-mono-num font-medium"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      >
+                        <span
+                          className="font-sans text-[10px] font-normal"
+                          style={{ color: 'var(--cc-ink-secondary)' }}
+                        >
+                          Your{' '}
+                        </span>
+                        {currentPct}%
+                      </span>
+                      <ArrowRight
+                        size={11}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        style={{ color: 'var(--cc-ink-secondary)' }}
+                      />
+                      <span
+                        className="font-mono-num font-semibold"
+                        style={{ color: 'var(--cc-ink)' }}
+                      >
+                        <span
+                          className="font-sans text-[10px] font-normal"
+                          style={{ color: 'var(--cc-ink-secondary)' }}
+                        >
+                          True{' '}
+                        </span>
+                        {actualPct ?? '—'}%
+                      </span>
+                    </div>
+
+                    {deltaInfo && (
+                      <span
+                        className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
                         style={{
                           backgroundColor: deltaInfo.bg,
                           color: deltaInfo.fg,
@@ -2668,14 +2674,14 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         {deltaInfo.isExact && (
                           <Check
                             size={11}
-                            strokeWidth={1.75}
+                            strokeWidth={2}
                             aria-hidden="true"
                           />
                         )}
                         {deltaInfo.label}
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -2930,60 +2936,25 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       ? 'var(--cc-copper)'
                       : 'var(--cc-border)',
                 }}
-                className="flex min-h-[48px] items-center justify-between gap-2 rounded-[12px] border bg-[var(--cc-surface)]/86 px-2.5 py-1.5 backdrop-blur-sm transition-[border-color,background-color] duration-150"
+                className="flex flex-col gap-1.5 rounded-[13px] border bg-[var(--cc-surface)]/88 px-3 py-2 backdrop-blur-md transition-[border-color,background-color] duration-150"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <PigmentDot
-                    visual={visuals[i]}
-                    index={i}
-                    uid={uid}
-                    size={16}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="truncate text-[13px] font-semibold leading-tight"
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <PigmentDot
+                      visual={visuals[i]}
+                      index={i}
+                      uid={uid}
+                      size={16}
+                    />
+                    <span
+                      className="text-[13px] font-semibold leading-snug"
                       style={{ color: 'var(--cc-ink)' }}
                     >
                       {ing.name}
-                    </div>
-                    <p
-                      className="truncate text-[10.5px] leading-tight"
-                      style={{ color: 'var(--cc-ink-secondary)' }}
-                    >
-                      {ing.descriptor}
-                    </p>
+                    </span>
                   </div>
-                </div>
 
-                {!revealed ? (
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <div className="flex items-center gap-0.5 rounded-[9px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/80 p-0.5">
-                      <NudgeButton
-                        direction="down"
-                        ingredientName={ing.name}
-                        disabled={!canDec}
-                        onNudge={(step) => handleNudge(i, step)}
-                        sizeClass="h-8 w-8 min-[360px]:h-9 min-[360px]:w-9"
-                      />
-                      <span
-                        className="font-mono-num min-w-[2.3rem] text-center text-[13.5px] font-semibold transition-[color] duration-150"
-                        style={{
-                          color: isTouchedByDivider
-                            ? 'var(--cc-copper-ink)'
-                            : 'var(--cc-ink)',
-                        }}
-                      >
-                        {currentPct}%
-                      </span>
-                      <NudgeButton
-                        direction="up"
-                        ingredientName={ing.name}
-                        disabled={!canInc}
-                        onNudge={(step) => handleNudge(i, step)}
-                        sizeClass="h-8 w-8 min-[360px]:h-9 min-[360px]:w-9"
-                      />
-                    </div>
-
+                  {!revealed ? (
                     <button
                       type="button"
                       onClick={() => onToggleLock(i)}
@@ -3003,7 +2974,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                             ? `Unlock ${ing.name}`
                             : `Lock ${ing.name} proportion`
                       }
-                      className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40 min-[360px]:h-9 min-[360px]:w-9"
+                      className="ui-press hit-target-44 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border transition-[background-color,border-color,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40"
                       style={{
                         backgroundColor: isLocked
                           ? 'var(--cc-copper-soft)'
@@ -3018,61 +2989,106 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                     >
                       {isLocked ? (
                         <Lock
-                          size={14}
-                          strokeWidth={1.75}
+                          size={13}
+                          strokeWidth={1.85}
                           aria-hidden="true"
                         />
                       ) : (
                         <Unlock
-                          size={14}
-                          strokeWidth={1.75}
+                          size={13}
+                          strokeWidth={1.85}
                           aria-hidden="true"
                         />
                       )}
                     </button>
-                  </div>
-                ) : (
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <div className="flex items-center gap-1 text-[11.5px]">
+                  ) : (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex items-center gap-1 text-[11.5px]">
+                        <span
+                          className="font-mono-num font-medium"
+                          style={{ color: 'var(--cc-ink-secondary)' }}
+                        >
+                          {currentPct}%
+                        </span>
+                        <ArrowRight
+                          size={11}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          style={{ color: 'var(--cc-muted)' }}
+                        />
+                        <span
+                          className="font-mono-num font-semibold"
+                          style={{ color: 'var(--cc-ink)' }}
+                        >
+                          {actualPct ?? '—'}%
+                        </span>
+                      </div>
+
+                      {deltaInfo && (
+                        <span
+                          className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            backgroundColor: deltaInfo.bg,
+                            color: deltaInfo.fg,
+                          }}
+                        >
+                          {deltaInfo.isExact && (
+                            <Check
+                              size={11}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {deltaInfo.label}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {!revealed ? (
+                  <div className="flex items-center justify-between gap-2.5">
+                    <p
+                      className="min-w-0 flex-1 text-[11px] leading-snug"
+                      style={{ color: 'var(--cc-ink-secondary)' }}
+                    >
+                      {ing.descriptor}
+                    </p>
+
+                    <div className="flex shrink-0 items-center gap-0.5 rounded-[9px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)]/85 p-0.5">
+                      <NudgeButton
+                        direction="down"
+                        ingredientName={ing.name}
+                        disabled={!canDec}
+                        onNudge={(step) => handleNudge(i, step)}
+                        sizeClass="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8"
+                      />
                       <span
-                        className="font-mono-num font-medium"
-                        style={{ color: 'var(--cc-ink-secondary)' }}
+                        className="font-mono-num min-w-[2.4rem] text-center text-[13px] font-semibold transition-[color] duration-150"
+                        style={{
+                          color: isTouchedByDivider
+                            ? 'var(--cc-copper-ink)'
+                            : 'var(--cc-ink)',
+                        }}
                       >
                         {currentPct}%
                       </span>
-                      <ArrowRight
-                        size={11}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                        style={{ color: 'var(--cc-muted)' }}
+                      <NudgeButton
+                        direction="up"
+                        ingredientName={ing.name}
+                        disabled={!canInc}
+                        onNudge={(step) => handleNudge(i, step)}
+                        sizeClass="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8"
                       />
-                      <span
-                        className="font-mono-num font-semibold"
-                        style={{ color: 'var(--cc-ink)' }}
-                      >
-                        {actualPct ?? '—'}%
-                      </span>
                     </div>
-
-                    {deltaInfo && (
-                      <span
-                        className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
-                        style={{
-                          backgroundColor: deltaInfo.bg,
-                          color: deltaInfo.fg,
-                        }}
-                      >
-                        {deltaInfo.isExact && (
-                          <Check
-                            size={11}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        )}
-                        {deltaInfo.label}
-                      </span>
-                    )}
                   </div>
+                ) : (
+                  <p
+                    className="text-[11px] leading-snug"
+                    style={{ color: 'var(--cc-ink-secondary)' }}
+                  >
+                    {ing.descriptor}
+                  </p>
                 )}
               </div>
             );

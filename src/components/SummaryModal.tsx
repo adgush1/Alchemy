@@ -3,7 +3,7 @@ import { Check, Clock, Copy, Download, Flame, Users, X } from 'lucide-react';
 import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
 import { playButtonClick, playSuccessPing } from '../lib/audio';
 import { resolvePuzzleVisuals } from '../lib/materialVisuals';
-import { formatShareText, getRankTier } from '../lib/scoring';
+import { formatShareText, getRankTier, getScoreTone } from '../lib/scoring';
 import { downloadLabCard } from '../lib/shareCard';
 import type { AuthUser } from '../types/account';
 import type {
@@ -132,6 +132,34 @@ export function SummaryModal({
   const [countdown, setCountdown] = useState(() => formatCountdown(getMsUntilNextDaily()));
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [animatedTotal, setAnimatedTotal] = useState<number>(totalScore);
+
+  useEffect(() => {
+    if (!open) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setAnimatedTotal(totalScore);
+      return;
+    }
+    setAnimatedTotal(0);
+    let rafId = 0;
+    const start = performance.now();
+    const duration = 560;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setAnimatedTotal(Math.round(totalScore * eased));
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [open, totalScore]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -168,6 +196,8 @@ export function SummaryModal({
 
   const maxScore = ROUNDS_PER_EDITION * 100;
   const rank = getRankTier(totalScore, maxScore);
+  const scorePct = Math.max(0, Math.min(100, Math.round((totalScore / maxScore) * 100)));
+  const paddedEdition = String(editionNumber).padStart(2, '0');
 
   const orderedResults: RoundResult[] = puzzles
     .map((_, idx) => results[idx])
@@ -234,14 +264,17 @@ export function SummaryModal({
     >
       <div className="ui-dialog-enter flex max-h-[88dvh] flex-col overflow-hidden rounded-[20px] border border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
         <div className="flex items-start justify-between gap-4 border-b border-[var(--cc-border)] px-5 py-4 sm:px-6">
-          <h2
-            id={titleId}
-            className="font-display text-xl font-medium text-[var(--cc-ink)] [text-wrap:balance] sm:text-2xl"
-          >
-            {mode === 'archive'
-              ? `Archive Edition No. ${editionNumber}`
-              : `Edition No. ${editionNumber} Report`}
-          </h2>
+          <div>
+            <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--cc-copper-ink)]">
+              {mode === 'archive' ? `Archive · No. ${paddedEdition}` : `Daily Concoct · No. ${paddedEdition}`}
+            </p>
+            <h2
+              id={titleId}
+              className="mt-0.5 font-display text-xl font-medium text-[var(--cc-ink)] [text-wrap:balance] sm:text-2xl"
+            >
+              Lab Report
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -252,49 +285,72 @@ export function SummaryModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3.5 sm:px-6">
           {/* Score + Rank Seal */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-4 py-2.5">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono-num text-3xl font-semibold text-[var(--cc-ink)] sm:text-4xl">
-                  {totalScore}
-                </span>
-                <span className="font-mono-num text-sm text-[var(--cc-muted)] sm:text-base">
-                  / {maxScore}
-                </span>
+          <div className="rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono-num text-3xl font-semibold text-[var(--cc-ink)] sm:text-4xl">
+                    {animatedTotal}
+                  </span>
+                  <span className="font-mono-num text-sm text-[var(--cc-muted)] sm:text-base">
+                    / {maxScore}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[var(--cc-ink-secondary)]">
+                  Total edition purity
+                </p>
               </div>
-              <p className="mt-0.5 text-xs text-[var(--cc-ink-secondary)]">
-                Total edition purity
-              </p>
+
+              <div className="ui-badge-pop flex items-center gap-2 rounded-full border border-[var(--cc-copper)]/40 bg-[var(--cc-copper-soft)] px-3.5 py-1.5 text-[var(--cc-copper-ink)]">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0"
+                >
+                  <circle cx="10" cy="10" r="8.25" stroke="currentColor" strokeWidth="1.5" />
+                  <path
+                    d="M10 4.8L11.6 8.1L15.2 8.6L12.6 11.1L13.2 14.7L10 13L6.8 14.7L7.4 11.1L4.8 8.6L8.4 8.1L10 4.8Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="text-sm font-semibold">{rank}</span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-[var(--cc-copper)]/40 bg-[var(--cc-copper-soft)] px-3.5 py-1.5 text-[var(--cc-copper-ink)]">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 20 20"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <circle cx="10" cy="10" r="8.25" stroke="currentColor" strokeWidth="1.5" />
-                <path
-                  d="M10 4.8L11.6 8.1L15.2 8.6L12.6 11.1L13.2 14.7L10 13L6.8 14.7L7.4 11.1L4.8 8.6L8.4 8.1L10 4.8Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="text-sm font-semibold">{rank}</span>
+            {/* Edition purity meter */}
+            <div
+              aria-hidden="true"
+              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--cc-border)]/70"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--cc-primary)] transition-[width] duration-500 ease-out"
+                style={{ width: `${open ? scorePct : 0}%` }}
+              />
             </div>
           </div>
 
           {/* 5 miniature twin stacked-bar comparisons */}
-          <div className="mt-2.5 space-y-1.5" aria-label="Round by round comparison">
+          <div className="mt-3 space-y-1.5" aria-label="Round by round comparison">
             {puzzles.map((puzzle, idx) => {
               const res = results[idx];
               if (!res) return null;
+              const tone = getScoreTone(res.score);
+              const badgeColor =
+                tone === 'master'
+                  ? 'bg-[var(--cc-success-bg)] text-[var(--cc-success)]'
+                  : tone === 'close'
+                    ? 'bg-[var(--cc-primary)]/12 text-[var(--cc-primary)]'
+                    : tone === 'warm'
+                      ? 'bg-[var(--cc-warn-bg)] text-[var(--cc-warn)]'
+                      : 'bg-[var(--cc-danger-bg)] text-[var(--cc-danger)]';
+
               return (
                 <button
                   key={puzzle.id}
@@ -302,13 +358,16 @@ export function SummaryModal({
                   onClick={() => {
                     onInspectRound(idx);
                   }}
-                  className="ui-press block w-full rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3 py-1.5 text-left hover:border-[var(--cc-border-strong)]"
+                  style={{ '--stagger-i': idx } as React.CSSProperties}
+                  className="ui-stagger-item ui-press block w-full rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3 py-2 text-left transition-[border-color] duration-150 hover:border-[var(--cc-copper)]"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-[13px] font-medium text-[var(--cc-ink)]">
                       {puzzle.title}
                     </span>
-                    <span className="shrink-0 font-mono-num text-xs font-semibold text-[var(--cc-ink)]">
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 font-mono-num text-[11px] font-semibold ${badgeColor}`}
+                    >
                       {res.score} / 100
                     </span>
                   </div>
@@ -371,11 +430,11 @@ export function SummaryModal({
           <button
             type="button"
             onClick={handleCopy}
-            className="ui-press flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] bg-[var(--cc-primary)] px-4 py-2 text-sm font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
+            className="cc-key-primary flex min-h-[46px] items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold"
           >
             {copied ? (
               <>
-                <Check className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <Check className="ui-check-pop h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                 <span>Copied Results</span>
               </>
             ) : (
@@ -391,7 +450,7 @@ export function SummaryModal({
             onClick={handleDownloadCard}
             aria-busy={exporting}
             aria-disabled={exporting}
-            className="ui-press flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface)] px-4 py-2 text-sm font-semibold text-[var(--cc-ink)] hover:bg-[var(--cc-surface-subtle)]"
+            className="cc-key-secondary flex min-h-[46px] items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold"
           >
             <Download className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{exporting ? 'Preparing PNG…' : 'Download Lab Card'}</span>

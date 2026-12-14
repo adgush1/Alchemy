@@ -27,6 +27,14 @@
   --cc-primary-edge: oklch(26% 0.068 182);
   --cc-primary-ink: oklch(98% 0.006 85);
   --cc-key-surface-edge: oklch(76% 0.018 74);
+  --cc-key-secondary-bg: oklch(99% 0.006 85 / 0.92);
+  --cc-key-secondary-top: rgba(255, 255, 255, 0.7);
+  --cc-vessel-halo: radial-gradient(
+    ellipse 64% 62% at 50% 48%,
+    oklch(99.5% 0.014 82 / 0.56) 0%,
+    oklch(96% 0.02 78 / 0.16) 52%,
+    transparent 76%
+  );
   --cc-copper: oklch(56% 0.145 38);
   --cc-copper-soft: oklch(56% 0.145 38 / 0.14);
   --cc-copper-ink: oklch(46% 0.14 38);
@@ -104,7 +112,15 @@
   --cc-primary-hover: oklch(74% 0.125 180);
   --cc-primary-edge: oklch(46% 0.095 180);
   --cc-primary-ink: oklch(14% 0.02 180);
-  --cc-key-surface-edge: oklch(11% 0.014 250);
+  --cc-key-surface-edge: oklch(26% 0.022 248);
+  --cc-key-secondary-bg: oklch(21.5% 0.019 250 / 0.9);
+  --cc-key-secondary-top: rgba(255, 255, 255, 0.13);
+  --cc-vessel-halo: radial-gradient(
+    ellipse 64% 62% at 50% 48%,
+    oklch(42% 0.055 198 / 0.16) 0%,
+    oklch(30% 0.03 220 / 0.06) 52%,
+    transparent 76%
+  );
   --cc-copper: oklch(72% 0.14 42);
   --cc-copper-soft: oklch(72% 0.14 42 / 0.18);
   --cc-copper-ink: oklch(76% 0.135 45);

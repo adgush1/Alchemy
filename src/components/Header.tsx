@@ -40,31 +40,38 @@ export function Header({
   onToggleTheme,
 }: HeaderProps) {
   const formattedDate = formatDisplayDate(dateKey);
+  const paddedEdition = String(editionNumber).padStart(2, '0');
 
   const metaLabel =
     mode === 'daily'
-      ? `No. ${editionNumber} · ${formattedDate}`
+      ? `No. ${paddedEdition} · ${formattedDate}`
       : mode === 'archive'
-        ? `Archive · No. ${editionNumber}`
+        ? `Archive · No. ${paddedEdition}`
         : 'Practice Lab';
 
   const compactMetaLabel =
     mode === 'daily'
-      ? `No. ${editionNumber}`
+      ? `No. ${paddedEdition}`
       : mode === 'archive'
-        ? `Arc. ${editionNumber}`
+        ? `Arc. ${paddedEdition}`
         : 'Practice';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md">
+    <header
+      className={`sticky top-0 z-30 border-b backdrop-blur-md transition-[background-color,border-color] duration-200 ${
+        screen === 'home'
+          ? 'border-[var(--cc-border)]/55 bg-[var(--cc-surface)]/58'
+          : 'border-[var(--cc-border)] bg-[var(--cc-surface)]/78'
+      }`}
+    >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
         {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="Concoct home"
-            className="ui-press -ml-1.5 inline-flex min-h-[40px] items-center gap-2.5 rounded-[10px] px-1.5 py-1 text-left hover:bg-[var(--cc-surface-subtle)]"
+            className="ui-press group -ml-1.5 inline-flex min-h-[40px] items-center gap-2.5 rounded-[10px] px-1.5 py-1 text-left [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--cc-surface-subtle)]/80"
           >
             <svg
               width="28"
@@ -72,7 +79,7 @@ export function Header({
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
-              className="shrink-0 text-[var(--cc-ink)]"
+              className="cc-flask-tilt shrink-0 text-[var(--cc-ink)]"
             >
               {/* Copper stopper collar */}
               <rect
@@ -126,12 +133,16 @@ export function Header({
           {screen === 'play' && (
             <>
               <span
-                className="hidden truncate font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:inline"
+                aria-hidden="true"
+                className="hidden h-4 w-px bg-[var(--cc-border-strong)]/60 sm:inline-block"
+              />
+              <span
+                className="hidden truncate font-mono-num text-xs font-medium text-[var(--cc-ink-secondary)] sm:inline"
                 title={metaLabel}
               >
                 {metaLabel}
               </span>
-              <span className="shrink-0 whitespace-nowrap font-mono-num text-xs text-[var(--cc-ink-secondary)] sm:hidden">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--cc-border)]/80 bg-[var(--cc-surface-subtle)]/75 px-2 py-0.5 font-mono-num text-[11px] font-medium text-[var(--cc-ink-secondary)] sm:hidden">
                 {compactMetaLabel}
               </span>
             </>

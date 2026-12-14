@@ -160,7 +160,7 @@ export function ArchiveDrawer({
       }}
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[min(440px,100vw)] overflow-visible border-0 bg-transparent p-0 text-[var(--cc-ink)] [&::backdrop]:bg-[oklch(12%_0.015_250/0.55)] [&::backdrop]:backdrop-blur-[2px]"
     >
-      <div className="ui-dialog-enter flex h-full max-h-dvh flex-col overflow-hidden border-l border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
+      <div className="cc-drawer-enter flex h-full max-h-dvh flex-col overflow-hidden border-l border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
         {/* Drawer Header */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--cc-border)] px-5 py-4">
           <h2
@@ -194,7 +194,7 @@ export function ArchiveDrawer({
                   onClick={() => {
                     onSelectEdition(ed.editionNumber);
                   }}
-                  className={`ui-press flex w-full items-center gap-3 rounded-[14px] border p-3.5 text-left ${
+                  className={`ui-press group flex w-full items-center gap-3 rounded-[14px] border p-3.5 text-left ${
                     isSelected
                       ? 'border-[var(--cc-copper)] bg-[var(--cc-copper-soft)]'
                       : 'border-[var(--cc-border)] bg-[var(--cc-surface-raised)] hover:border-[var(--cc-border-strong)]'
@@ -259,7 +259,7 @@ export function ArchiveDrawer({
                   </div>
 
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-[var(--cc-muted)]"
+                    className="ui-arrow-nudge h-4 w-4 shrink-0 text-[var(--cc-muted)]"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />

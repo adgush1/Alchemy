@@ -102,7 +102,7 @@ export function SettingsDrawer({
       }}
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[min(390px,100vw)] overflow-visible border-0 bg-transparent p-0 text-[var(--cc-ink)] [&::backdrop]:bg-[oklch(12%_0.015_250/0.52)] [&::backdrop]:backdrop-blur-[2px]"
     >
-      <div className="ui-dialog-enter flex h-full max-h-dvh flex-col overflow-hidden border-l border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
+      <div className="cc-drawer-enter flex h-full max-h-dvh flex-col overflow-hidden border-l border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
         {/* Drawer Header */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--cc-border)] px-5 py-4">
           <div>
@@ -224,7 +224,7 @@ export function SettingsDrawer({
                   onClose();
                   onOpenStats();
                 }}
-                className="ui-press flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
+                className="ui-press group flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <BarChart3 className="h-4 w-4 shrink-0 text-[var(--cc-primary)]" strokeWidth={1.75} aria-hidden="true" />
@@ -237,7 +237,7 @@ export function SettingsDrawer({
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronRight className="ui-arrow-nudge h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
               <button
@@ -246,7 +246,7 @@ export function SettingsDrawer({
                   onClose();
                   onOpenHowToPlay();
                 }}
-                className="ui-press flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
+                className="ui-press group flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <HelpCircle className="h-4 w-4 shrink-0 text-[var(--cc-copper-ink)]" strokeWidth={1.75} aria-hidden="true" />
@@ -257,7 +257,7 @@ export function SettingsDrawer({
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronRight className="ui-arrow-nudge h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
               <button
@@ -266,7 +266,7 @@ export function SettingsDrawer({
                   onClose();
                   onOpenArchive();
                 }}
-                className="ui-press flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
+                className="ui-press group flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <Archive className="h-4 w-4 shrink-0 text-[var(--cc-ink-secondary)]" strokeWidth={1.75} aria-hidden="true" />
@@ -277,7 +277,7 @@ export function SettingsDrawer({
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronRight className="ui-arrow-nudge h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
               <button
@@ -286,7 +286,7 @@ export function SettingsDrawer({
                   onClose();
                   onStartPractice();
                 }}
-                className="ui-press flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
+                className="ui-press group flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--cc-surface-subtle)]/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <FlaskConical className="h-4 w-4 shrink-0 text-[var(--cc-primary)]" strokeWidth={1.75} aria-hidden="true" />
@@ -297,7 +297,7 @@ export function SettingsDrawer({
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronRight className="ui-arrow-nudge h-4 w-4 shrink-0 text-[var(--cc-muted)]" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           </div>

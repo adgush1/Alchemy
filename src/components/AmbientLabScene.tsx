@@ -109,15 +109,15 @@ const OBSERVATORY_STARS: ObservatoryStar[] = [
 ];
 
 const RULER_TICKS = [
-  { label: '100%', pos: 0 },
+  { label: '0%', pos: 0 },
   { label: null, pos: 12.5 },
-  { label: '75%', pos: 25 },
+  { label: '25%', pos: 25 },
   { label: null, pos: 37.5 },
   { label: '50%', pos: 50 },
   { label: null, pos: 62.5 },
-  { label: '25%', pos: 75 },
+  { label: '75%', pos: 75 },
   { label: null, pos: 87.5 },
-  { label: '0%', pos: 100 },
+  { label: '100%', pos: 100 },
 ] as const;
 
 function createSeededRandom(seed: number): () => number {
@@ -234,57 +234,55 @@ export function AmbientLabScene({
     const drawBeams = (timeSec: number, isDark: boolean, boostMix: number) => {
       for (let i = 0; i < LIGHT_BEAMS.length; i++) {
         const beam = LIGHT_BEAMS[i];
-        const breath = 0.78 + 0.22 * Math.sin(timeSec * beam.speed + beam.phase);
+        const breath = 0.8 + 0.2 * Math.sin(timeSec * beam.speed + beam.phase);
         const angleOffset =
           Math.sin(timeSec * beam.speed * 0.7 + beam.phase) * 0.025;
 
-        const topCenterX = width * beam.xRatio + angleOffset * width * 0.35;
-        const bottomCenterX =
-          topCenterX + height * (beam.tilt + angleOffset * 0.5);
-
-        const halfTop = (width * beam.topWidthRatio) / 2;
-        const halfBottom = (width * beam.bottomWidthRatio) / 2;
-        const beamHeight = height * 0.92;
+        const tiltAngle = beam.tilt + angleOffset * 0.45;
+        const centerX =
+          width * beam.xRatio +
+          angleOffset * width * 0.35 +
+          height * tiltAngle * 0.36;
+        const centerY = height * 0.24;
+        const rx = Math.max(width * beam.bottomWidthRatio * 0.78, 120);
+        const ry = Math.max(height * 0.78, 360);
 
         const alpha =
-          beam.baseAlpha * breath * (1 + boostMix * 0.22);
+          beam.baseAlpha * breath * (1 + boostMix * 0.24);
 
-        const grad = ctx.createLinearGradient(
-          topCenterX,
-          0,
-          bottomCenterX,
-          beamHeight
-        );
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(-Math.atan(tiltAngle));
+        ctx.scale(rx, ry);
+
+        const grad = ctx.createRadialGradient(0, -0.22, 0, 0, 0, 1);
 
         if (isDark) {
           if (beam.tint === 'primary') {
-            grad.addColorStop(0, `rgba(92, 225, 230, ${(alpha * 0.95).toFixed(4)})`);
-            grad.addColorStop(0.55, `rgba(92, 225, 230, ${(alpha * 0.42).toFixed(4)})`);
+            grad.addColorStop(0, `rgba(92, 225, 230, ${(alpha * 0.92).toFixed(4)})`);
+            grad.addColorStop(0.42, `rgba(92, 225, 230, ${(alpha * 0.36).toFixed(4)})`);
+            grad.addColorStop(0.78, `rgba(92, 225, 230, ${(alpha * 0.08).toFixed(4)})`);
             grad.addColorStop(1, 'rgba(92, 225, 230, 0)');
           } else {
-            grad.addColorStop(0, `rgba(232, 162, 92, ${(alpha * 0.85).toFixed(4)})`);
-            grad.addColorStop(0.5, `rgba(218, 138, 72, ${(alpha * 0.34).toFixed(4)})`);
+            grad.addColorStop(0, `rgba(232, 162, 92, ${(alpha * 0.78).toFixed(4)})`);
+            grad.addColorStop(0.44, `rgba(218, 138, 72, ${(alpha * 0.28).toFixed(4)})`);
+            grad.addColorStop(0.78, `rgba(218, 138, 72, ${(alpha * 0.06).toFixed(4)})`);
             grad.addColorStop(1, 'rgba(218, 138, 72, 0)');
           }
         } else if (beam.tint === 'primary') {
-          grad.addColorStop(0, `rgba(218, 152, 54, ${(alpha * 2.15).toFixed(4)})`);
-          grad.addColorStop(0.52, `rgba(206, 138, 48, ${(alpha * 1.05).toFixed(4)})`);
+          grad.addColorStop(0, `rgba(222, 162, 68, ${(alpha * 1.65).toFixed(4)})`);
+          grad.addColorStop(0.42, `rgba(210, 146, 56, ${(alpha * 0.72).toFixed(4)})`);
+          grad.addColorStop(0.76, `rgba(206, 138, 48, ${(alpha * 0.16).toFixed(4)})`);
           grad.addColorStop(1, 'rgba(206, 138, 48, 0)');
         } else {
-          grad.addColorStop(0, `rgba(42, 138, 132, ${(alpha * 1.75).toFixed(4)})`);
-          grad.addColorStop(0.52, `rgba(52, 146, 138, ${(alpha * 0.85).toFixed(4)})`);
+          grad.addColorStop(0, `rgba(44, 142, 136, ${(alpha * 1.25).toFixed(4)})`);
+          grad.addColorStop(0.42, `rgba(52, 146, 138, ${(alpha * 0.52).toFixed(4)})`);
+          grad.addColorStop(0.76, `rgba(52, 146, 138, ${(alpha * 0.11).toFixed(4)})`);
           grad.addColorStop(1, 'rgba(52, 146, 138, 0)');
         }
 
-        ctx.save();
         ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(topCenterX - halfTop, -20);
-        ctx.lineTo(topCenterX + halfTop, -20);
-        ctx.lineTo(bottomCenterX + halfBottom, beamHeight);
-        ctx.lineTo(bottomCenterX - halfBottom, beamHeight);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(-1, -1, 2, 2);
         ctx.restore();
       }
     };

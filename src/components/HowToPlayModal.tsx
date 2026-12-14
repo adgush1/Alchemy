@@ -482,7 +482,7 @@ export function HowToPlayModal({
         <button
           type="button"
           onClick={onConfirm ?? onClose}
-          className="ui-press mt-5 flex min-h-[46px] w-full items-center justify-center rounded-[12px] bg-[var(--cc-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
+          className="cc-key-primary mt-5 flex min-h-[48px] w-full items-center justify-center rounded-[10px] px-5 py-2.5 text-sm font-semibold"
         >
           {isPlaying ? 'Back to Specimen' : 'Start Daily Concoct'}
         </button>

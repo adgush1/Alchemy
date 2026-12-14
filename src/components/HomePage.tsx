@@ -36,8 +36,8 @@ function formatEditionDate(dateKey: string): string {
 
 const TUBE_X = 28;
 const TUBE_W = 364;
-const TUBE_Y = 14;
-const TUBE_H = 44;
+const TUBE_Y = 22;
+const TUBE_H = 46;
 const MIN_BAND_PCT = 10;
 
 const AMPOULE_SEGMENTS = [
@@ -61,10 +61,10 @@ const AMPOULE_SEGMENTS = [
 const AMPOULE_TICKS = [0, 25, 50, 75, 100] as const;
 
 const AMPOULE_BUBBLES = [
-  { frac: 0.16, cy: 44, r: 1.8, dur: '4.1s', delay: '0s' },
-  { frac: 0.42, cy: 48, r: 1.5, dur: '3.6s', delay: '-1.3s' },
-  { frac: 0.66, cy: 43, r: 2.0, dur: '4.7s', delay: '-2.2s' },
-  { frac: 0.85, cy: 46, r: 1.4, dur: '3.9s', delay: '-0.8s' },
+  { frac: 0.16, cy: 54, r: 1.8, dur: '4.1s', delay: '0s' },
+  { frac: 0.42, cy: 58, r: 1.5, dur: '3.6s', delay: '-1.3s' },
+  { frac: 0.66, cy: 53, r: 2.0, dur: '4.7s', delay: '-2.2s' },
+  { frac: 0.85, cy: 56, r: 1.4, dur: '3.9s', delay: '-0.8s' },
 ] as const;
 
 function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
@@ -72,6 +72,7 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [splits, setSplits] = useState<[number, number]>([50, 80]);
   const [draggingHandle, setDraggingHandle] = useState<0 | 1 | null>(null);
+  const [hoveredHandle, setHoveredHandle] = useState<0 | 1 | null>(null);
 
   const pcts: [number, number, number] = [
     splits[0],
@@ -145,10 +146,13 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
   const sheenId = `${uid}-ampoule-sheen`;
 
   return (
-    <div className="mt-7 flex w-full max-w-[440px] flex-col items-center">
+    <div
+      className="ui-hero-reveal mt-6 flex w-full max-w-[448px] flex-col items-center sm:mt-7"
+      style={{ '--hero-i': 3 } as React.CSSProperties}
+    >
       <svg
         ref={svgRef}
-        viewBox="0 0 420 84"
+        viewBox="0 0 420 96"
         className="h-auto w-full select-none overflow-visible"
         role="group"
         aria-label="Interactive borosilicate calibration tube — slide the copper calipers to test mixing ratios"
@@ -308,13 +312,15 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
         {/* Two draggable copper caliper dividers */}
         {([0, 1] as const).map((idx) => {
           const cx = idx === 0 ? x1 : x2;
-          const isActive = draggingHandle === idx;
+          const isDragging = draggingHandle === idx;
+          const isActive = isDragging || hoveredHandle === idx;
+          const pillY = TUBE_Y - 12;
           return (
             <g
               key={idx}
               role="slider"
               tabIndex={0}
-              aria-label={`Calibration divider ${idx + 1}`}
+              aria-label={`Calibration divider ${idx + 1} — drag left or right`}
               aria-valuemin={idx === 0 ? MIN_BAND_PCT : splits[0] + MIN_BAND_PCT}
               aria-valuemax={idx === 0 ? splits[1] - MIN_BAND_PCT : 100 - MIN_BAND_PCT}
               aria-valuenow={splits[idx]}
@@ -322,43 +328,75 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
               onPointerMove={(e) => handlePointerMove(idx, e)}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'touch') setHoveredHandle(idx);
+              }}
+              onPointerLeave={() =>
+                setHoveredHandle((prev) => (prev === idx ? null : prev))
+              }
               onKeyDown={(e) => handleKeyDown(idx, e)}
-              className="cursor-ew-resize outline-none"
+              className={
+                isDragging
+                  ? 'cursor-grabbing outline-none'
+                  : 'cursor-ew-resize outline-none'
+              }
               style={{ touchAction: 'none' }}
             >
-              {/* Generous 32px invisible hit column */}
+              {/* Generous 36px invisible hit column */}
               <rect
-                x={cx - 16}
-                y={TUBE_Y - 10}
-                width="32"
-                height={TUBE_H + 20}
+                x={cx - 18}
+                y={TUBE_Y - 22}
+                width="36"
+                height={TUBE_H + 34}
                 fill="transparent"
               />
               {/* Precision vertical hairline */}
               <line
                 x1={cx}
-                y1={TUBE_Y - 4}
+                y1={TUBE_Y - 2}
                 x2={cx}
                 y2={TUBE_Y + TUBE_H + 4}
                 stroke="var(--cc-copper)"
-                strokeWidth={isActive ? 2.6 : 2}
+                strokeWidth={isActive ? 2.5 : 1.9}
                 strokeLinecap="round"
               />
-              {/* Top knurled copper caliper knob */}
-              <circle
-                cx={cx}
-                cy={TUBE_Y - 5}
-                r={isActive ? 6.5 : 5.5}
+              {/* Active focus glow ring behind knob */}
+              {isActive && (
+                <rect
+                  x={cx - 13}
+                  y={pillY - 9}
+                  width="26"
+                  height="18"
+                  rx="6.5"
+                  fill="var(--cc-copper)"
+                  fillOpacity="0.22"
+                />
+              )}
+              {/* Top knurled copper caliper thumb pill (echoes gameplay vessel calipers) */}
+              <rect
+                x={cx - 10.5}
+                y={pillY - 7}
+                width="21"
+                height="14"
+                rx="5"
                 fill="var(--cc-copper)"
                 stroke="var(--cc-surface)"
                 strokeWidth="1.5"
               />
-              <circle cx={cx} cy={TUBE_Y - 5} r="1.8" fill="var(--cc-surface)" />
+              {/* Crisp left/right chevron grip ticks */}
+              <path
+                d={`M ${cx - 3.2} ${pillY - 2.6} L ${cx - 5.8} ${pillY} L ${cx - 3.2} ${pillY + 2.6} M ${cx + 3.2} ${pillY - 2.6} L ${cx + 5.8} ${pillY} L ${cx + 3.2} ${pillY + 2.6}`}
+                fill="none"
+                stroke="var(--cc-primary-ink)"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
               {/* Bottom copper foot pin */}
               <circle
                 cx={cx}
                 cy={TUBE_Y + TUBE_H + 5}
-                r="2.8"
+                r={isActive ? 3.2 : 2.6}
                 fill="var(--cc-copper)"
               />
             </g>
@@ -414,13 +452,23 @@ export function HomePage({
     dailyProgress.completed || completedCount >= ROUNDS_PER_EDITION;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-6 sm:px-6 sm:py-10">
+    <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16">
+      {/* Subtle warm focal studio halo behind the hero centerpiece */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 mx-auto h-[420px] w-full max-w-[680px] -translate-y-[54%] rounded-full"
+        style={{ background: 'var(--cc-vessel-halo)' }}
+      />
+
       <section
         aria-labelledby="home-hero-heading"
         className="flex w-full max-w-2xl flex-col items-center text-center"
       >
         {/* Engraved Apothecary Crest & Edition Stamp (unboxed, Farflung/Krillion spirit) */}
-        <div className="flex flex-wrap items-center justify-center gap-3 font-mono-num text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--cc-ink-secondary)] sm:text-xs">
+        <div
+          className="ui-hero-reveal flex flex-wrap items-center justify-center gap-3 font-mono-num text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--cc-ink-secondary)] sm:text-xs"
+          style={{ '--hero-i': 0 } as React.CSSProperties}
+        >
           <span
             aria-hidden="true"
             className="hidden h-px w-8 bg-[var(--cc-border-strong)] sm:inline-block"
@@ -458,22 +506,27 @@ export function HomePage({
         {/* Centered Monumental Editorial Headline */}
         <h1
           id="home-hero-heading"
-          className="mt-4 font-display text-[42px] font-medium leading-[1.03] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[56px] lg:text-[64px]"
+          className="ui-hero-reveal mt-3.5 font-display text-[42px] font-medium leading-[1.04] text-[var(--cc-ink)] [text-wrap:balance] sm:mt-4 sm:text-[58px] lg:text-[66px]"
+          style={{ '--hero-i': 1 } as React.CSSProperties}
         >
           What is the world{' '}
           <span className="text-[var(--cc-copper-ink)]">really</span> made of?
         </h1>
 
         {/* Krillion / Farflung-style naked monospace rule line floating straight on the canvas */}
-        <p className="mt-4 font-mono-num text-[12px] tracking-[0.02em] text-[var(--cc-ink-secondary)] sm:text-[13px]">
-          {ROUNDS_PER_EDITION} specimens. drag to guess the mix. closer ratios score higher.
+        <p
+          className="ui-hero-reveal mt-4 font-mono-num text-[12px] tracking-[0.015em] text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[13px]"
+          style={{ '--hero-i': 2 } as React.CSSProperties}
+        >
+          {ROUNDS_PER_EDITION} daily specimens. Drag to mix. Closer ratios score higher.
         </p>
 
         {/* Spoiler-free engraved progress markers if mid-way through today */}
         {completedCount > 0 && !isCompleted && (
           <ol
             aria-label={`Daily progress: ${completedCount} of ${ROUNDS_PER_EDITION} specimens completed`}
-            className="mt-3.5 flex items-center justify-center gap-2"
+            className="ui-hero-reveal mt-3.5 flex items-center justify-center gap-2"
+            style={{ '--hero-i': 2.5 } as React.CSSProperties}
           >
             {Array.from({ length: ROUNDS_PER_EDITION }, (_, idx) => {
               const isDone = Boolean(dailyProgress.results[idx]);
@@ -482,7 +535,7 @@ export function HomePage({
                 <li
                   key={idx}
                   aria-label={`Specimen ${idx + 1}: ${isDone ? 'completed' : isCurrent ? 'in progress' : 'unopened'}`}
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] border font-mono-num text-[11px] font-semibold ${
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] border font-mono-num text-[11px] font-semibold transition-colors ${
                     isDone
                       ? 'border-[var(--cc-primary)] bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
                       : isCurrent
@@ -501,13 +554,16 @@ export function HomePage({
         <InteractiveLabAmpoule muted={muted} />
 
         {/* Primary Action Pair: Start + How to Play before completion; Report + Inspect Rounds after */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <div
+          className="ui-hero-reveal mt-6 flex w-full max-w-[304px] flex-col items-stretch justify-center gap-3 sm:mt-7 sm:w-auto sm:max-w-none sm:flex-row sm:items-center"
+          style={{ '--hero-i': 4 } as React.CSSProperties}
+        >
           {isCompleted ? (
             <>
               <button
                 type="button"
                 onClick={onOpenSummary}
-                className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold"
+                className="cc-key-primary group inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-[10px] ps-6 pe-5 py-3 text-[15px] font-semibold sm:w-auto"
               >
                 <FileText
                   className="h-[18px] w-[18px] shrink-0"
@@ -520,7 +576,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onStartDaily}
-                className="cc-key-secondary inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:text-[15px]"
+                className="cc-key-secondary group inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:w-auto sm:text-[15px]"
               >
                 <Eye
                   className="h-[17px] w-[17px] shrink-0 text-[var(--cc-copper-ink)]"
@@ -535,7 +591,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onStartDaily}
-                className="cc-key-primary inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-3 text-[15px] font-semibold sm:px-7"
+                className="cc-key-primary group inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-[10px] ps-7 pe-6 py-3 text-[15px] font-semibold sm:w-auto"
               >
                 <span>
                   {completedCount > 0
@@ -543,8 +599,8 @@ export function HomePage({
                     : 'Start Daily Concoct'}
                 </span>
                 <ArrowRight
-                  className="h-[18px] w-[18px] shrink-0"
-                  strokeWidth={1.75}
+                  className="ui-arrow-nudge h-[18px] w-[18px] shrink-0"
+                  strokeWidth={1.85}
                   aria-hidden="true"
                 />
               </button>
@@ -552,7 +608,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onOpenHowToPlay}
-                className="cc-key-secondary inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:text-[15px]"
+                className="cc-key-secondary group inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold backdrop-blur-md sm:w-auto sm:text-[15px]"
               >
                 <HelpCircle
                   className="h-[17px] w-[17px] shrink-0 text-[var(--cc-copper-ink)]"
@@ -566,11 +622,14 @@ export function HomePage({
         </div>
 
         {/* Quiet Unboxed Secondary Doors (demoted below the primary key pair) */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono-num text-xs font-medium text-[var(--cc-ink-secondary)]">
+        <div
+          className="ui-hero-reveal mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono-num text-xs font-medium text-[var(--cc-ink-secondary)] sm:mt-6"
+          style={{ '--hero-i': 5 } as React.CSSProperties}
+        >
           <button
             type="button"
             onClick={onOpenArchive}
-            className="ui-press inline-flex min-h-[38px] items-center gap-1.5 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
+            className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-[8px] px-2 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
           >
             <Archive className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Archive</span>
@@ -581,7 +640,7 @@ export function HomePage({
           <button
             type="button"
             onClick={onStartPractice}
-            className="ui-press inline-flex min-h-[38px] items-center gap-1.5 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
+            className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-[8px] px-2 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
           >
             <FlaskConical
               className="h-3.5 w-3.5 shrink-0 text-[var(--cc-primary)]"

@@ -674,6 +674,49 @@ export function App() {
       (_, idx) => !activeProgress.results[idx]
     );
 
+  const anyOverlayOpen =
+    summaryOpen ||
+    archiveOpen ||
+    settingsOpen ||
+    howToPlayOpen ||
+    statsOpen ||
+    authModalOpen ||
+    friendsModalOpen;
+
+  const nextShortcutRef = useRef<() => void>(() => {});
+  nextShortcutRef.current = () => {
+    if (!isRevealed) return;
+    if (mode !== 'practice' && (activeProgress.completed || !hasNextUnrevealed)) {
+      playModalSound(true, muted);
+      setSummaryOpen(true);
+    } else {
+      handleNextSpecimen();
+    }
+  };
+
+  useEffect(() => {
+    if (screen !== 'play' || !isRevealed || anyOverlayOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'BUTTON' ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'A' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      nextShortcutRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screen, isRevealed, anyOverlayOpen]);
+
   const showFirstTimeCoach = !onboardingDone && !isRevealed;
   const showDragCoach = showFirstTimeCoach && !hasAdjustedFirstMix;
 
@@ -763,168 +806,182 @@ export function App() {
                 practiceCount={practiceCount}
               />
 
-              <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 py-2 sm:px-6 sm:py-3">
-                {/* 1. Centered Specimen Masthead */}
-                <header className="flex w-full max-w-2xl items-center justify-center gap-3 sm:gap-4">
-                  <div className="shrink-0 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/80 p-2 shadow-xs backdrop-blur-md">
-                    <SpecimenIllustration
-                      id={activePuzzle.illustration}
-                      size={56}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <h1 className="font-display text-[22px] font-medium leading-[1.12] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[28px]">
+              <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-4 py-2 sm:px-6 sm:py-3.5">
+                {/* Soft studio spotlight halo centering the specimen & vessel */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-12 -z-10 mx-auto h-[440px] w-full max-w-[780px] rounded-full"
+                  style={{ background: 'var(--cc-vessel-halo)' }}
+                />
+
+                {/* Keyed specimen stage for crisp editorial entrance between rounds */}
+                <div
+                  key={`${mode}-${activeEditionNumber}-${activePuzzle.id}`}
+                  className="cc-stage-enter flex w-full flex-col items-center"
+                >
+                  {/* 1. Centered Specimen Masthead (editorial kicker + illustration medallion + prompt) */}
+                  <div
+                    role="region"
+                    aria-label="Current specimen"
+                    className="flex w-full max-w-2xl items-center justify-center gap-3.5 sm:gap-4"
+                  >
+                    <div className="ui-card-lift shrink-0 rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/88 p-2 shadow-xs backdrop-blur-md sm:p-2.5">
+                      <SpecimenIllustration
+                        id={activePuzzle.illustration}
+                        size={56}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--cc-copper-ink)] sm:text-[11px] sm:tracking-[0.16em]">
+                        {CATEGORY_META[activePuzzle.category].label} · {activePuzzle.basis}
+                      </p>
+                      <h1 className="mt-0.5 font-display text-[24px] font-medium leading-[1.08] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[31px]">
                         {activePuzzle.title}
                       </h1>
-                      <span className="inline-flex items-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/78 px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--cc-ink-secondary)] backdrop-blur-md">
-                        {activePuzzle.basis} ·{' '}
-                        {CATEGORY_META[activePuzzle.category].label}
-                      </span>
+                      <p className="mt-1 text-[13.5px] leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[15px]">
+                        {activePuzzle.prompt}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[15px]">
-                      {activePuzzle.prompt}
-                    </p>
                   </div>
-                </header>
 
-                {/* 1b. Interactive First-Time Step Coach (shown only until first Pour & Reveal) */}
-                {showFirstTimeCoach && (
-                  <aside
-                    aria-label="Quick start guide"
-                    className={`mt-2.5 flex w-full max-w-2xl items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:px-3.5 ${
-                      hasAdjustedFirstMix
-                        ? 'border-[var(--cc-primary)]/45 bg-[var(--cc-surface)]/92'
-                        : 'border-[var(--cc-copper)]/65 bg-[var(--cc-surface)]/92'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] ${
-                          hasAdjustedFirstMix
-                            ? 'bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
-                            : 'bg-[var(--cc-copper)] text-[var(--cc-primary-ink)]'
-                        }`}
-                      >
-                        {hasAdjustedFirstMix ? (
-                          <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-                        ) : (
-                          <ChevronsUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        {hasAdjustedFirstMix ? (
-                          <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
-                            <span className="font-semibold text-[var(--cc-primary)]">
-                              Step 2 of 2:
-                            </span>{' '}
-                            Keep adjusting (or lock a layer), then tap{' '}
-                            <span className="font-semibold">Pour &amp; Reveal</span>{' '}
-                            to compare with the real mix.
-                          </p>
-                        ) : (
-                          <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
-                            <span className="font-semibold text-[var(--cc-copper-ink)]">
-                              Step 1 of 2:
-                            </span>{' '}
-                            Guess each ingredient&apos;s % — drag any copper handle or liquid layer up &amp; down, or tap{' '}
-                            <span className="font-mono-num font-semibold">− / +</span>.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleDismissCoach}
-                      aria-label="Dismiss quick start guide"
-                      title="Dismiss tip"
-                      className="ui-press hit-target-44 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+                  {/* 1b. Interactive First-Time Step Coach (shown only until first Pour & Reveal) */}
+                  {showFirstTimeCoach && (
+                    <aside
+                      aria-label="Quick start guide"
+                      className={`mt-2.5 flex w-full max-w-2xl items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:px-3.5 ${
+                        hasAdjustedFirstMix
+                          ? 'border-[var(--cc-primary)]/45 bg-[var(--cc-surface)]/92'
+                          : 'border-[var(--cc-copper)]/65 bg-[var(--cc-surface)]/92'
+                      }`}
                     >
-                      <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </aside>
-                )}
-
-                {/* 2. Dead-Center Hero ConcoctVessel + Snug Pour & Reveal */}
-                <div className="mt-1 flex w-full max-w-[780px] items-center justify-center sm:mt-1.5">
-                  <ConcoctVessel
-                    ingredients={activePuzzle.ingredients}
-                    guess={currentGuess}
-                    actual={currentActual}
-                    revealed={isRevealed}
-                    locked={currentLocked}
-                    theme={theme}
-                    onChangeGuess={handleChangeGuess}
-                    onToggleLock={handleToggleLock}
-                    onFirstInteract={handleFirstInteract}
-                    muted={muted}
-                    hoveredIndex={hoveredIndex}
-                    onHoverIndex={setHoveredIndex}
-                    onActiveDividerChange={setActiveDivider}
-                    showDragCoach={showDragCoach}
-                    coachNudgePulse={coachNudgePulse}
-                    actionSlot={
-                      <>
-                        <button
-                          type="button"
-                          onClick={handlePourAndReveal}
-                          className="cc-key-primary inline-flex min-h-[48px] min-w-[232px] items-center justify-center gap-2 rounded-[10px] px-7 py-2.5 text-[15px] font-semibold"
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] ${
+                            hasAdjustedFirstMix
+                              ? 'bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
+                              : 'bg-[var(--cc-copper)] text-[var(--cc-primary-ink)]'
+                          }`}
                         >
-                          <FlaskConical
-                            className="h-[18px] w-[18px] shrink-0"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {armedDefaultPour
-                              ? 'Pour Even Split Anyway'
-                              : 'Pour & Reveal'}
-                          </span>
-                        </button>
+                          {hasAdjustedFirstMix ? (
+                            <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                          ) : (
+                            <ChevronsUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          {hasAdjustedFirstMix ? (
+                            <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                              <span className="font-semibold text-[var(--cc-primary)]">
+                                Step 2 of 2:
+                              </span>{' '}
+                              Keep adjusting (or lock a layer), then tap{' '}
+                              <span className="font-semibold">Pour &amp; Reveal</span>{' '}
+                              to compare with the real mix.
+                            </p>
+                          ) : (
+                            <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                              <span className="font-semibold text-[var(--cc-copper-ink)]">
+                                Step 1 of 2:
+                              </span>{' '}
+                              Guess each ingredient&apos;s % — drag any copper handle or liquid layer up &amp; down, or tap{' '}
+                              <span className="font-mono-num font-semibold">− / +</span>.
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-                        {armedDefaultPour ? (
-                          <p
-                            role="status"
-                            className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
-                          >
-                            Slide a handle or tap − / + above to make your guess first — or tap again to pour an even split.
-                          </p>
-                        ) : (
-                          <p
-                            aria-hidden={hasInteracted || showFirstTimeCoach}
-                            className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
-                              hasInteracted || showFirstTimeCoach
-                                ? 'pointer-events-none opacity-0'
-                                : 'opacity-100'
-                            }`}
-                          >
-                            Drag any handle or layer, or use − / + to adjust
-                          </p>
-                        )}
-                      </>
-                    }
-                  />
-                </div>
+                      <button
+                        type="button"
+                        onClick={handleDismissCoach}
+                        aria-label="Dismiss quick start guide"
+                        title="Dismiss tip"
+                        className="ui-press hit-target-44 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+                      >
+                        <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </aside>
+                  )}
 
-                {/* 3. Centered Reveal Card (shown after pouring) */}
-                {isRevealed && revealedResult && (
-                  <div className="mt-2 flex w-full max-w-2xl flex-col items-center pb-2">
-                    <RevealCard
-                      puzzle={activePuzzle}
-                      score={revealedResult.score}
-                      mode={mode}
-                      isEditionComplete={activeProgress.completed}
-                      hasNextRound={hasNextUnrevealed}
-                      onNext={handleNextSpecimen}
-                      onViewReport={() => {
-                        playModalSound(true, muted);
-                        setSummaryOpen(true);
-                      }}
+                  {/* 2. Dead-Center Hero ConcoctVessel + Snug Pour & Reveal */}
+                  <div className="mt-1 flex w-full max-w-[920px] items-center justify-center sm:mt-2">
+                    <ConcoctVessel
+                      ingredients={activePuzzle.ingredients}
+                      guess={currentGuess}
+                      actual={currentActual}
+                      revealed={isRevealed}
+                      locked={currentLocked}
+                      theme={theme}
+                      onChangeGuess={handleChangeGuess}
+                      onToggleLock={handleToggleLock}
+                      onFirstInteract={handleFirstInteract}
+                      muted={muted}
+                      hoveredIndex={hoveredIndex}
+                      onHoverIndex={setHoveredIndex}
+                      onActiveDividerChange={setActiveDivider}
+                      showDragCoach={showDragCoach}
+                      coachNudgePulse={coachNudgePulse}
+                      actionSlot={
+                        <>
+                          <button
+                            type="button"
+                            onClick={handlePourAndReveal}
+                            className="cc-key-primary group inline-flex min-h-[50px] min-w-[236px] items-center justify-center gap-2.5 rounded-[10px] px-7 py-2.5 text-[15px] font-semibold"
+                          >
+                            <FlaskConical
+                              className="cc-flask-tilt h-[18px] w-[18px] shrink-0"
+                              strokeWidth={1.85}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {armedDefaultPour
+                                ? 'Pour Even Split Anyway'
+                                : 'Pour & Reveal'}
+                            </span>
+                          </button>
+
+                          {armedDefaultPour ? (
+                            <p
+                              role="status"
+                              className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
+                            >
+                              Slide a handle or tap − / + above to make your guess first — or tap again to pour an even split.
+                            </p>
+                          ) : (
+                            <p
+                              aria-hidden={hasInteracted || showFirstTimeCoach}
+                              className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
+                                hasInteracted || showFirstTimeCoach
+                                  ? 'pointer-events-none opacity-0'
+                                  : 'opacity-100'
+                              }`}
+                            >
+                              Drag any handle or layer, or use − / + to adjust
+                            </p>
+                          )}
+                        </>
+                      }
                     />
                   </div>
-                )}
+
+                  {/* 3. Centered Reveal Card (shown after pouring) */}
+                  {isRevealed && revealedResult && (
+                    <div className="mt-2 flex w-full max-w-2xl flex-col items-center pb-3">
+                      <RevealCard
+                        puzzle={activePuzzle}
+                        score={revealedResult.score}
+                        mode={mode}
+                        isEditionComplete={activeProgress.completed}
+                        hasNextRound={hasNextUnrevealed}
+                        onNext={handleNextSpecimen}
+                        onViewReport={() => {
+                          playModalSound(true, muted);
+                          setSummaryOpen(true);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
               </main>
             </>
           )
