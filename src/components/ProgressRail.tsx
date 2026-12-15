@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, FileText } from 'lucide-react';
-import { CATEGORY_META, ROUNDS_PER_EDITION } from '../data/puzzles';
+import { ROUNDS_PER_EDITION } from '../data/puzzles';
 import { getScoreTone } from '../lib/scoring';
-import type { GameMode, PuzzleCategory, RoundResult } from '../types/game';
+import type { GameMode, RoundResult } from '../types/game';
 
 export interface ProgressRailProps {
   mode: GameMode;
@@ -12,21 +12,7 @@ export interface ProgressRailProps {
   onSelectRound: (roundIndex: number) => void;
   onOpenSummary: () => void;
   onReturnToDaily?: () => void;
-  practiceCategory: PuzzleCategory | 'all';
-  onChangePracticeCategory: (category: PuzzleCategory | 'all') => void;
-  practiceScore: number | null;
-  practiceCount: number;
-  practiceAvgScore?: number | null;
 }
-
-const PRACTICE_CATEGORIES: Array<PuzzleCategory | 'all'> = [
-  'all',
-  'food',
-  'materials',
-  'earth',
-  'money',
-  'life',
-];
 
 function getNodeBarColor(score: number): string {
   const tone = getScoreTone(score);
@@ -60,71 +46,7 @@ export function ProgressRail({
   onSelectRound,
   onOpenSummary,
   onReturnToDaily,
-  practiceCategory,
-  onChangePracticeCategory,
-  practiceScore,
-  practiceCount,
-  practiceAvgScore = null,
 }: ProgressRailProps) {
-  if (mode === 'practice') {
-    return (
-      <section
-        aria-label="Practice category filter"
-        className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md"
-      >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 sm:px-6 sm:py-2">
-          <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pr-2 sm:flex-wrap sm:overflow-visible sm:pr-0">
-            {onReturnToDaily && (
-              <button
-                type="button"
-                onClick={onReturnToDaily}
-                className="ui-press inline-flex min-h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)]"
-              >
-                <ArrowLeft className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>Daily</span>
-              </button>
-            )}
-            {PRACTICE_CATEGORIES.map((cat) => {
-              const active = practiceCategory === cat;
-              const label = cat === 'all' ? 'All' : CATEGORY_META[cat].label;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => onChangePracticeCategory(cat)}
-                  aria-pressed={active}
-                  className={`ui-press min-h-[30px] shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                    active
-                      ? 'border-[var(--cc-primary)] bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
-                      : 'border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2.5 text-xs text-[var(--cc-ink-secondary)]">
-            <span className="font-mono-num">
-              #{practiceCount}
-            </span>
-            {practiceAvgScore !== null && (
-              <span className="font-mono-num text-[11px] text-[var(--cc-muted)]">
-                Avg {practiceAvgScore}
-              </span>
-            )}
-            {practiceScore !== null && (
-              <span className="rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2 py-0.5 font-mono-num font-semibold text-[var(--cc-ink)]">
-                {practiceScore}/100
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   // Determine the furthest unlocked round index
   let highestRevealed = -1;
   for (let i = 0; i < ROUNDS_PER_EDITION; i++) {

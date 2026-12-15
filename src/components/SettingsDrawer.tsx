@@ -293,7 +293,7 @@ export function SettingsDrawer({
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[var(--cc-ink)]">Practice Lab</p>
                     <p className="text-[11px] text-[var(--cc-muted)]">
-                      Unlimited single specimens by domain
+                      Play a fresh 5-specimen practice game
                     </p>
                   </div>
                 </div>

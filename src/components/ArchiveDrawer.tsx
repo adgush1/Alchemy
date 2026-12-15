@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { CheckCircle2, ChevronRight, CircleDot, FlaskConical, X } from 'lucide-react';
 import {
-  CATEGORY_META,
   getDateKeyForEdition,
   getEditionByNumber,
   ROUNDS_PER_EDITION,
@@ -13,7 +12,6 @@ import type {
   DailyProgress,
   GameMode,
   Puzzle,
-  PuzzleCategory,
   SpecimenIllustrationId,
 } from '../types/game';
 
@@ -25,7 +23,7 @@ export interface ArchiveDrawerProps {
   dailyProgress?: DailyProgress;
   onClose: () => void;
   onSelectEdition: (editionNumber: number) => void;
-  onLaunchPractice: (category: PuzzleCategory | 'all') => void;
+  onLaunchPractice: () => void;
 }
 
 function formatShortDate(dateKey: string): string {
@@ -36,15 +34,6 @@ function formatShortDate(dateKey: string): string {
     day: 'numeric',
   });
 }
-
-const PRACTICE_CATEGORIES: Array<PuzzleCategory | 'all'> = [
-  'all',
-  'food',
-  'materials',
-  'earth',
-  'money',
-  'life',
-];
 
 function resolveCompletedScore(raw: unknown, editionNumber: number): { completed: boolean; score: number | null } {
   if (Array.isArray(raw)) {
@@ -288,25 +277,20 @@ export function ArchiveDrawer({
               </h3>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[var(--cc-ink-secondary)]">
-              Pour unlimited single specimens by domain without affecting your daily streak.
+              Play a fresh 5-specimen practice game without affecting your daily streak.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {PRACTICE_CATEGORIES.map((cat) => {
-                const label = cat === 'all' ? 'All Domains' : CATEGORY_META[cat].label;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      onLaunchPractice(cat);
-                    }}
-                    className="ui-press min-h-[38px] rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={onLaunchPractice}
+              className="cc-key-secondary mt-3 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-xs font-semibold"
+            >
+              <FlaskConical
+                className="h-4 w-4 shrink-0 text-[var(--cc-primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Start Practice Game</span>
+            </button>
           </div>
         </div>
       </div>

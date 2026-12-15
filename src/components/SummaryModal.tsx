@@ -47,6 +47,9 @@ export interface SummaryModalProps {
 }
 
 function formatDateLabel(dateKey: string, mode: GameMode, editionNumber: number): string {
+  if (mode === 'practice') {
+    return 'Practice Lab';
+  }
   if (mode === 'archive') {
     return `Archive · No. ${editionNumber}`;
   }
@@ -281,7 +284,11 @@ export function SummaryModal({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--cc-border)] px-5 py-4 sm:px-6">
           <div>
             <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--cc-copper-ink)]">
-              {mode === 'archive' ? `Archive · No. ${paddedEdition}` : `Daily Concoct · No. ${paddedEdition}`}
+              {mode === 'practice'
+                ? 'Practice Lab'
+                : mode === 'archive'
+                  ? `Archive · No. ${paddedEdition}`
+                  : `Daily Concoct · No. ${paddedEdition}`}
             </p>
             <h2
               id={titleId}
@@ -408,26 +415,28 @@ export function SummaryModal({
             })}
           </div>
 
-          {/* Streak & Live Daily Countdown */}
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3.5 py-2 text-xs text-[var(--cc-ink-secondary)]">
-            <div className="flex items-center gap-1.5">
-              <Flame className="h-4 w-4 shrink-0 text-[var(--cc-copper)]" strokeWidth={1.75} aria-hidden="true" />
-              <span>Streak:</span>
-              <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
-                {stats.currentStreak}
-              </span>
-            </div>
-
-            {mode === 'daily' && (
+          {/* Streak & Live Daily Countdown (omitted in practice mode) */}
+          {mode !== 'practice' && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3.5 py-2 text-xs text-[var(--cc-ink-secondary)]">
               <div className="flex items-center gap-1.5">
-                <Clock className="h-4 w-4 shrink-0 text-[var(--cc-ink-secondary)]" strokeWidth={1.75} aria-hidden="true" />
-                <span>Next daily edition in</span>
+                <Flame className="h-4 w-4 shrink-0 text-[var(--cc-copper)]" strokeWidth={1.75} aria-hidden="true" />
+                <span>Streak:</span>
                 <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
-                  {countdown}
+                  {stats.currentStreak}
                 </span>
               </div>
-            )}
-          </div>
+
+              {mode === 'daily' && (
+                <div className="flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 shrink-0 text-[var(--cc-ink-secondary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Next daily edition in</span>
+                  <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
+                    {countdown}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {mode === 'daily' && (onOpenFriends || onOpenAuth) && (
             <button
@@ -471,7 +480,7 @@ export function SummaryModal({
                   className="ui-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--cc-ink-secondary)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
                 >
                   <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[var(--cc-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Practice Lab</span>
+                  <span>{mode === 'practice' ? 'New Practice Game' : 'Practice Lab'}</span>
                 </button>
               )}
             </div>

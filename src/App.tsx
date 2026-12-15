@@ -4,7 +4,6 @@ import {
   FileText,
   FlaskConical,
   RotateCcw,
-  Shuffle,
 } from 'lucide-react';
 import {
   CATEGORY_META,
@@ -77,8 +76,7 @@ import type {
   ThemeMode,
 } from './types/game';
 
-const PRACTICE_CATEGORY_ORDER: Array<PuzzleCategory | 'all'> = [
-  'all',
+const PRACTICE_CATEGORIES: PuzzleCategory[] = [
   'food',
   'materials',
   'earth',
@@ -90,17 +88,48 @@ function sumResultsScore(results: Record<number, RoundResult>): number {
   return Object.values(results).reduce((acc, item) => acc + item.score, 0);
 }
 
-function buildShuffledIndices(length: number, avoidFirst?: number): number[] {
-  const arr = Array.from({ length }, (_, idx) => idx);
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
   for (let i = arr.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  if (length > 1 && avoidFirst !== undefined && arr[0] === avoidFirst) {
-    const swapIdx = 1 + Math.floor(Math.random() * (length - 1));
-    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
-  }
   return arr;
+}
+
+function dealPracticePuzzles(avoidIds?: ReadonlySet<string>): Puzzle[] {
+  const chosen: Puzzle[] = [];
+  for (const cat of PRACTICE_CATEGORIES) {
+    const pool = getPracticePuzzles(cat);
+    const fresh = avoidIds ? pool.filter((p) => !avoidIds.has(p.id)) : pool;
+    const candidates = fresh.length > 0 ? fresh : pool;
+    if (candidates.length > 0) {
+      chosen.push(candidates[Math.floor(Math.random() * candidates.length)]);
+    }
+  }
+  return shuffleArray(chosen).slice(0, ROUNDS_PER_EDITION);
+}
+
+function createPracticeProgress(
+  gameNumber: number,
+  puzzles: Puzzle[]
+): DailyProgress {
+  const draftGuesses: Record<number, number[]> = {};
+  const lockedLayers: Record<number, boolean[]> = {};
+  puzzles.forEach((puzzle, idx) => {
+    draftGuesses[idx] = createInitialGuess(puzzle.ingredients.length);
+    lockedLayers[idx] = puzzle.ingredients.map(() => false);
+  });
+  return {
+    editionNumber: gameNumber,
+    dateKey: 'practice',
+    currentRound: 0,
+    draftGuesses,
+    lockedLayers,
+    results: {},
+    completed: false,
+    totalScore: 0,
+  };
 }
 
 const TONE_PILL_STYLE = {
@@ -151,28 +180,14 @@ export function App() {
     return loadArchiveProgress(1, initialPuzzles);
   });
 
-  // Practice mode state (non-repeating shuffled deck + session average)
-  const [practiceCategory, setPracticeCategory] = useState<PuzzleCategory | 'all'>('all');
-  const practicePool = useMemo(
-    () => getPracticePuzzles(practiceCategory),
-    [practiceCategory]
+  // Practice mode state (standard 5-specimen practice game)
+  const [practiceGameNumber, setPracticeGameNumber] = useState<number>(1);
+  const [practicePuzzles, setPracticePuzzles] = useState<Puzzle[]>(() =>
+    dealPracticePuzzles()
   );
-  const practiceDeckRef = useRef<number[]>(buildShuffledIndices(practicePool.length));
-  const practiceCursorRef = useRef<number>(0);
-  const [practiceIndex, setPracticeIndex] = useState<number>(
-    () => practiceDeckRef.current[0] ?? 0
+  const [practiceProgress, setPracticeProgress] = useState<DailyProgress>(() =>
+    createPracticeProgress(1, practicePuzzles)
   );
-  const practicePuzzle = practicePool[practiceIndex] ?? practicePool[0];
-  const [practiceGuess, setPracticeGuess] = useState<number[]>(() =>
-    createInitialGuess(practicePuzzle?.ingredients.length ?? 3)
-  );
-  const [practiceLocked, setPracticeLocked] = useState<boolean[]>(() =>
-    (practicePuzzle?.ingredients ?? []).map(() => false)
-  );
-  const [practiceResult, setPracticeResult] = useState<RoundResult | null>(null);
-  const [practiceCount, setPracticeCount] = useState<number>(1);
-  const [practiceSessionTotal, setPracticeSessionTotal] = useState<number>(0);
-  const [practiceSessionDone, setPracticeSessionDone] = useState<number>(0);
 
   // UI & Modal state
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -410,13 +425,29 @@ export function App() {
 
   // Active edition context
   const activeEditionNumber =
-    mode === 'daily' ? daily.editionNumber : archiveEditionNumber;
+    mode === 'daily'
+      ? daily.editionNumber
+      : mode === 'archive'
+        ? archiveEditionNumber
+        : practiceGameNumber;
   const activeDateKey =
-    mode === 'daily' ? daily.dateKey : `archive-${archiveEditionNumber}`;
+    mode === 'daily'
+      ? daily.dateKey
+      : mode === 'archive'
+        ? `archive-${archiveEditionNumber}`
+        : 'practice';
   const activeEditionPuzzles =
-    mode === 'daily' ? daily.puzzles : archivePuzzles;
+    mode === 'daily'
+      ? daily.puzzles
+      : mode === 'archive'
+        ? archivePuzzles
+        : practicePuzzles;
   const activeProgress =
-    mode === 'daily' ? dailyProgress : archiveProgress;
+    mode === 'daily'
+      ? dailyProgress
+      : mode === 'archive'
+        ? archiveProgress
+        : practiceProgress;
 
   const commitProgress = useCallback(
     (next: DailyProgress) => {
@@ -426,27 +457,24 @@ export function App() {
       } else if (mode === 'archive') {
         setArchiveProgress(next);
         saveArchiveProgress(next);
+      } else {
+        setPracticeProgress(next);
       }
     },
     [mode]
   );
 
   const activePuzzle: Puzzle | undefined =
-    mode === 'practice'
-      ? practicePuzzle
-      : activeEditionPuzzles[activeProgress.currentRound];
+    activeEditionPuzzles[activeProgress.currentRound];
 
   const revealedResult: RoundResult | null =
-    mode === 'practice'
-      ? practiceResult
-      : activeProgress.results[activeProgress.currentRound] ?? null;
+    activeProgress.results[activeProgress.currentRound] ?? null;
 
   const isRevealed = Boolean(revealedResult);
 
   const currentGuess: number[] = useMemo(() => {
     if (!activePuzzle) return [];
     if (revealedResult) return revealedResult.guess;
-    if (mode === 'practice') return practiceGuess;
     return (
       activeProgress.draftGuesses[activeProgress.currentRound] ??
       createInitialGuess(activePuzzle.ingredients.length)
@@ -454,23 +482,18 @@ export function App() {
   }, [
     activePuzzle,
     revealedResult,
-    mode,
-    practiceGuess,
     activeProgress.draftGuesses,
     activeProgress.currentRound,
   ]);
 
   const currentLocked: boolean[] = useMemo(() => {
     if (!activePuzzle) return [];
-    if (mode === 'practice') return practiceLocked;
     return (
       activeProgress.lockedLayers[activeProgress.currentRound] ??
       activePuzzle.ingredients.map(() => false)
     );
   }, [
     activePuzzle,
-    mode,
-    practiceLocked,
     activeProgress.lockedLayers,
     activeProgress.currentRound,
   ]);
@@ -495,10 +518,6 @@ export function App() {
       if (isRevealed) return;
       setHasInteracted(true);
       dismissDragCoach();
-      if (mode === 'practice') {
-        setPracticeGuess(nextGuess);
-        return;
-      }
       const round = activeProgress.currentRound;
       commitProgress({
         ...activeProgress,
@@ -508,7 +527,7 @@ export function App() {
         },
       });
     },
-    [isRevealed, dismissDragCoach, mode, activeProgress, commitProgress]
+    [isRevealed, dismissDragCoach, activeProgress, commitProgress]
   );
 
   const handleToggleLock = useCallback(
@@ -520,10 +539,6 @@ export function App() {
       const nextLocked = currentLocked.map((val, idx) =>
         idx === index ? nextLockState : val
       );
-      if (mode === 'practice') {
-        setPracticeLocked(nextLocked);
-        return;
-      }
       const round = activeProgress.currentRound;
       commitProgress({
         ...activeProgress,
@@ -533,7 +548,7 @@ export function App() {
         },
       });
     },
-    [isRevealed, muted, currentLocked, mode, activeProgress, commitProgress]
+    [isRevealed, muted, currentLocked, activeProgress, commitProgress]
   );
 
   const handleResetMix = useCallback(() => {
@@ -541,12 +556,6 @@ export function App() {
     playButtonClick(muted, 'soft');
     const even = createInitialGuess(activePuzzle.ingredients.length);
     const unlocked = activePuzzle.ingredients.map(() => false);
-    if (mode === 'practice') {
-      setPracticeGuess(even);
-      setPracticeLocked(unlocked);
-      announce('Reset mix to even split.');
-      return;
-    }
     const round = activeProgress.currentRound;
     commitProgress({
       ...activeProgress,
@@ -560,7 +569,7 @@ export function App() {
       },
     });
     announce('Reset mix to even split.');
-  }, [isRevealed, activePuzzle, muted, mode, activeProgress, commitProgress, announce]);
+  }, [isRevealed, activePuzzle, muted, activeProgress, commitProgress, announce]);
 
   const isMixModified = useMemo(() => {
     if (!activePuzzle || isRevealed) return false;
@@ -590,13 +599,6 @@ export function App() {
       `Specimen revealed: ${activePuzzle.title}. Purity score ${score} out of 100.`
     );
 
-    if (mode === 'practice') {
-      setPracticeResult(result);
-      setPracticeSessionTotal((sum) => sum + score);
-      setPracticeSessionDone((cnt) => cnt + 1);
-      return;
-    }
-
     const round = activeProgress.currentRound;
     const nextResults: Record<number, RoundResult> = {
       ...activeProgress.results,
@@ -616,19 +618,20 @@ export function App() {
     commitProgress(nextProgress);
 
     if (allDone && !wasAlreadyCompleted) {
-      const updatedStats = recordEditionCompletion(
-        activeEditionNumber,
-        activeDateKey,
-        nextTotalScore,
-        mode === 'daily'
-      );
-      setStats(updatedStats);
+      if (mode !== 'practice') {
+        const updatedStats = recordEditionCompletion(
+          activeEditionNumber,
+          activeDateKey,
+          nextTotalScore,
+          mode === 'daily'
+        );
+        setStats(updatedStats);
+      }
       playCompleteChord(nextTotalScore, muted);
     }
   };
 
   const handleSelectRound = (roundIndex: number) => {
-    if (mode === 'practice') return;
     playTabSelect(muted, roundIndex);
     setHoveredIndex(null);
     setActiveDivider(null);
@@ -638,40 +641,10 @@ export function App() {
     });
   };
 
-  const resetPracticeTo = useCallback(
-    (category: PuzzleCategory | 'all', index: number, incrementCount: boolean) => {
-      const pool = getPracticePuzzles(category);
-      const target = pool[index] ?? pool[0];
-      setPracticeCategory(category);
-      setPracticeIndex(index);
-      setPracticeGuess(createInitialGuess(target?.ingredients.length ?? 3));
-      setPracticeLocked((target?.ingredients ?? []).map(() => false));
-      setPracticeResult(null);
-      setHoveredIndex(null);
-      setActiveDivider(null);
-      if (incrementCount) {
-        setPracticeCount((c) => c + 1);
-      }
-    },
-    []
-  );
-
   const handleNextSpecimen = () => {
     playButtonClick(muted, 'primary');
     setHoveredIndex(null);
     setActiveDivider(null);
-    if (mode === 'practice') {
-      const poolLen = practicePool.length;
-      let nextCursor = practiceCursorRef.current + 1;
-      if (nextCursor >= practiceDeckRef.current.length || practiceDeckRef.current.length !== poolLen) {
-        practiceDeckRef.current = buildShuffledIndices(poolLen, practiceIndex);
-        nextCursor = 0;
-      }
-      practiceCursorRef.current = nextCursor;
-      const nextIdx = practiceDeckRef.current[nextCursor] ?? 0;
-      resetPracticeTo(practiceCategory, nextIdx, true);
-      return;
-    }
 
     // Advance to next unrevealed round, or next sequential round
     let nextRound = -1;
@@ -724,34 +697,23 @@ export function App() {
     setActiveDivider(null);
   };
 
-  const launchPractice = (category: PuzzleCategory | 'all') => {
-    const pool = getPracticePuzzles(category);
-    practiceDeckRef.current = buildShuffledIndices(pool.length);
-    practiceCursorRef.current = 0;
-    const firstIdx = practiceDeckRef.current[0] ?? 0;
+  const launchPractice = () => {
+    const prevIds = new Set(practicePuzzles.map((p) => p.id));
+    const nextGameNumber = practiceGameNumber + 1;
+    const nextPuzzles = dealPracticePuzzles(prevIds);
+    setPracticeGameNumber(nextGameNumber);
+    setPracticePuzzles(nextPuzzles);
+    setPracticeProgress(createPracticeProgress(nextGameNumber, nextPuzzles));
     setMode('practice');
     setScreen('play');
-    resetPracticeTo(category, firstIdx, false);
-    setPracticeCount(1);
-    setPracticeSessionTotal(0);
-    setPracticeSessionDone(0);
+    setHoveredIndex(null);
+    setActiveDivider(null);
   };
 
-  const handleLaunchPractice = (category: PuzzleCategory | 'all') => {
-    const pitchStep = Math.max(0, PRACTICE_CATEGORY_ORDER.indexOf(category));
-    playTabSelect(muted, pitchStep);
+  const handleLaunchPractice = () => {
+    playButtonClick(muted, 'secondary');
     setArchiveOpen(false);
-    launchPractice(category);
-  };
-
-  const handleChangePracticeCategory = (category: PuzzleCategory | 'all') => {
-    const pitchStep = Math.max(0, PRACTICE_CATEGORY_ORDER.indexOf(category));
-    playTabSelect(muted, pitchStep);
-    const pool = getPracticePuzzles(category);
-    practiceDeckRef.current = buildShuffledIndices(pool.length);
-    practiceCursorRef.current = 0;
-    const firstIdx = practiceDeckRef.current[0] ?? 0;
-    resetPracticeTo(category, firstIdx, false);
+    launchPractice();
   };
 
   const handleReturnToDaily = () => {
@@ -762,11 +724,6 @@ export function App() {
     setActiveDivider(null);
   };
 
-  const practiceAvgScore =
-    practiceSessionDone > 0
-      ? Math.round(practiceSessionTotal / practiceSessionDone)
-      : null;
-
   const handleGoHome = () => {
     playButtonClick(muted, 'soft');
     setHoveredIndex(null);
@@ -774,11 +731,9 @@ export function App() {
     setScreen('home');
   };
 
-  const hasNextUnrevealed =
-    mode !== 'practice' &&
-    Array.from({ length: ROUNDS_PER_EDITION }).some(
-      (_, idx) => !activeProgress.results[idx]
-    );
+  const hasNextUnrevealed = Array.from({ length: ROUNDS_PER_EDITION }).some(
+    (_, idx) => !activeProgress.results[idx]
+  );
 
   const anyOverlayOpen =
     summaryOpen ||
@@ -792,7 +747,7 @@ export function App() {
   const nextShortcutRef = useRef<() => void>(() => {});
   nextShortcutRef.current = () => {
     if (!isRevealed) return;
-    if (mode !== 'practice' && (activeProgress.completed || !hasNextUnrevealed)) {
+    if (activeProgress.completed || !hasNextUnrevealed) {
       playModalSound(true, muted);
       setSummaryOpen(true);
     } else {
@@ -913,7 +868,7 @@ export function App() {
             }}
             onStartPractice={() => {
               playButtonClick(muted, 'secondary');
-              launchPractice('all');
+              launchPractice();
             }}
             onOpenHowToPlay={() => {
               playModalSound(true, muted);
@@ -944,11 +899,6 @@ export function App() {
                   setSummaryOpen(true);
                 }}
                 onReturnToDaily={handleReturnToDaily}
-                practiceCategory={practiceCategory}
-                onChangePracticeCategory={handleChangePracticeCategory}
-                practiceScore={practiceResult?.score ?? null}
-                practiceCount={practiceCount}
-                practiceAvgScore={practiceAvgScore}
               />
 
               <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-3.5 py-1.5 sm:px-6 sm:py-2.5">
@@ -1086,8 +1036,7 @@ export function App() {
                                 );
                               })()}
 
-                              {mode !== 'practice' &&
-                              (activeProgress.completed || !hasNextUnrevealed) ? (
+                              {activeProgress.completed || !hasNextUnrevealed ? (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1112,25 +1061,12 @@ export function App() {
                                   onClick={handleNextSpecimen}
                                   className="cc-key-primary group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] ps-5 pe-4 py-2 text-sm font-semibold sm:min-h-[46px] sm:ps-6 sm:pe-5"
                                 >
-                                  {mode === 'practice' ? (
-                                    <>
-                                      <Shuffle
-                                        className="h-[16px] w-[16px] shrink-0"
-                                        strokeWidth={1.85}
-                                        aria-hidden="true"
-                                      />
-                                      <span>Next Specimen</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>Next Specimen</span>
-                                      <ArrowRight
-                                        className="ui-arrow-nudge h-[17px] w-[17px] shrink-0"
-                                        strokeWidth={1.85}
-                                        aria-hidden="true"
-                                      />
-                                    </>
-                                  )}
+                                  <span>Next Specimen</span>
+                                  <ArrowRight
+                                    className="ui-arrow-nudge h-[17px] w-[17px] shrink-0"
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
                                   <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono-num text-[10px] font-medium opacity-80 sm:inline">
                                     ↵
                                   </kbd>
@@ -1199,7 +1135,7 @@ export function App() {
           onStartPractice={() => {
             playButtonClick(muted, 'secondary');
             setSummaryOpen(false);
-            launchPractice('all');
+            launchPractice();
           }}
           onAnnounce={announce}
         />
@@ -1273,7 +1209,7 @@ export function App() {
           }}
           onStartPractice={() => {
             playButtonClick(muted, 'secondary');
-            launchPractice('all');
+            launchPractice();
           }}
           onToggleMute={handleToggleMute}
           onToggleTheme={handleToggleTheme}
