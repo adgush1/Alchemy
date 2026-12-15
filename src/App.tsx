@@ -24,12 +24,14 @@ import {
   loadArchiveProgress,
   loadDailyProgress,
   loadMuted,
+  loadOnboardingDone,
   loadStats,
   loadTheme,
   recordEditionCompletion,
   saveArchiveProgress,
   saveDailyProgress,
   saveMuted,
+  saveOnboardingDone,
   saveTheme,
 } from './lib/storage';
 import {
@@ -177,6 +179,12 @@ export function App() {
   const [activeDivider, setActiveDivider] = useState<number | null>(null);
   const [revealPulse, setRevealPulse] = useState<number>(0);
   const [hasInteracted, setHasInteracted] = useState<boolean>(false);
+  const [showDragCoach, setShowDragCoach] = useState<boolean>(
+    () =>
+      !loadOnboardingDone() &&
+      stats.editionsCompleted === 0 &&
+      Object.keys(dailyProgress.results).length === 0,
+  );
   const [announcement, setAnnouncement] = useState<string>('');
 
   const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
@@ -469,14 +477,24 @@ export function App() {
 
   const currentActual: number[] | undefined = revealedResult?.actual;
 
+  const dismissDragCoach = useCallback(() => {
+    setShowDragCoach((prev) => {
+      if (!prev) return false;
+      saveOnboardingDone(true);
+      return false;
+    });
+  }, []);
+
   const handleFirstInteract = useCallback(() => {
     setHasInteracted(true);
-  }, []);
+    dismissDragCoach();
+  }, [dismissDragCoach]);
 
   const handleChangeGuess = useCallback(
     (nextGuess: number[]) => {
       if (isRevealed) return;
       setHasInteracted(true);
+      dismissDragCoach();
       if (mode === 'practice') {
         setPracticeGuess(nextGuess);
         return;
@@ -490,7 +508,7 @@ export function App() {
         },
       });
     },
-    [isRevealed, mode, activeProgress, commitProgress]
+    [isRevealed, dismissDragCoach, mode, activeProgress, commitProgress]
   );
 
   const handleToggleLock = useCallback(
@@ -553,6 +571,7 @@ export function App() {
 
   const handlePourAndReveal = () => {
     if (isRevealed || !activePuzzle) return;
+    dismissDragCoach();
 
     const actual = activePuzzle.ingredients.map((ing) => ing.percentage);
     const score = calculatePurityScore(currentGuess, actual);
@@ -997,6 +1016,7 @@ export function App() {
                       hoveredIndex={hoveredIndex}
                       onHoverIndex={setHoveredIndex}
                       onActiveDividerChange={setActiveDivider}
+                      showDragCoach={showDragCoach && !isRevealed}
                       actionSlot={
                         !isRevealed ? (
                           <>
@@ -1034,7 +1054,7 @@ export function App() {
 
                             {!hasInteracted && (
                               <p className="text-center text-[11.5px] text-[var(--cc-ink-secondary)]">
-                                Drag handles, tap − / +, or type any % directly
+                                Drag any handle or layer, or tap − / + to adjust
                               </p>
                             )}
                           </>

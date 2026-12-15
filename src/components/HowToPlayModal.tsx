@@ -21,7 +21,7 @@ const STEPS = [
   {
     title: 'Set your percentages',
     description:
-      'Drag any copper handle or liquid layer up and down, tap − / + for 1% precision, or click any % to type a number directly. Layers always add up to 100%.',
+      'Drag any copper handle or liquid layer up and down, or tap − / + for fine tuning. Layers always add up to 100%.',
     Icon: SlidersVertical,
   },
   {

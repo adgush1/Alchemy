@@ -17,7 +17,6 @@ import {
 import {
   nudgeIngredient,
   redistributeLayers,
-  setIngredientPercentage,
 } from '../lib/scoring';
 import { playCaliperGrab, playTickSound } from '../lib/audio';
 
@@ -870,150 +869,6 @@ const NudgeButton: React.FC<{
   );
 };
 
-const PercentInput: React.FC<{
-  value: number;
-  maxAllowed: number;
-  ingredientName: string;
-  disabled: boolean;
-  highlighted: boolean;
-  compact?: boolean;
-  onBeginEdit: () => void;
-  onPreviewValue: (val: number) => void;
-  onCommitEdit: (val: number) => void;
-  onCancelEdit: () => void;
-  onNudge: (step: number) => void;
-}> = ({
-  value,
-  maxAllowed,
-  ingredientName,
-  disabled,
-  highlighted,
-  compact = false,
-  onBeginEdit,
-  onPreviewValue,
-  onCommitEdit,
-  onCancelEdit,
-  onNudge,
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<string>(String(value));
-  const justFocusedRef = useRef(false);
-  const escapedRef = useRef(false);
-
-  useEffect(() => {
-    if (!isEditing) {
-      setDraft(String(value));
-    }
-  }, [value, isEditing]);
-
-  return (
-    <label
-      className={`inline-flex items-center justify-center rounded-[6px] border transition-[border-color,background-color,box-shadow] duration-150 ${
-        disabled
-          ? 'cursor-not-allowed border-transparent bg-transparent opacity-70'
-          : 'cursor-text border-[var(--cc-border)]/75 bg-[var(--cc-surface)] focus-within:border-[var(--cc-copper)] focus-within:ring-2 focus-within:ring-[var(--cc-copper)]/25 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--cc-border-strong)]'
-      } ${compact ? 'h-6 px-1' : 'h-7 min-[360px]:h-8 px-1.5'}`}
-      title={
-        disabled
-          ? `Unlock ${ingredientName} to edit percentage`
-          : `Type ${ingredientName} percentage (0–${maxAllowed}%)`
-      }
-    >
-      <input
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        autoComplete="off"
-        spellCheck={false}
-        disabled={disabled}
-        aria-label={`${ingredientName} percentage`}
-        aria-valuemin={0}
-        aria-valuemax={maxAllowed}
-        aria-valuenow={value}
-        value={isEditing ? draft : String(value)}
-        onFocus={(e) => {
-          if (disabled) return;
-          escapedRef.current = false;
-          justFocusedRef.current = true;
-          setIsEditing(true);
-          setDraft(String(value));
-          onBeginEdit();
-          e.currentTarget.select();
-        }}
-        onMouseUp={(e) => {
-          if (justFocusedRef.current) {
-            e.preventDefault();
-            justFocusedRef.current = false;
-          }
-        }}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
-          if (digits === '') {
-            setDraft('');
-            return;
-          }
-          const rawNum = Number.parseInt(digits, 10);
-          const clamped = clamp(rawNum, 0, maxAllowed);
-          setDraft(rawNum > maxAllowed ? String(clamped) : digits);
-          onPreviewValue(clamped);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            const step = (e.shiftKey ? 5 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
-            onNudge(step);
-            const nextVal = clamp(value + step, 0, maxAllowed);
-            setDraft(String(nextVal));
-            onBeginEdit();
-            return;
-          }
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            e.currentTarget.blur();
-            return;
-          }
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            escapedRef.current = true;
-            setIsEditing(false);
-            onCancelEdit();
-            e.currentTarget.blur();
-          }
-        }}
-        onBlur={() => {
-          setIsEditing(false);
-          if (escapedRef.current) {
-            escapedRef.current = false;
-            return;
-          }
-          if (draft.trim() === '') {
-            onCancelEdit();
-            return;
-          }
-          const parsed = clamp(Number.parseInt(draft, 10) || 0, 0, maxAllowed);
-          onCommitEdit(parsed);
-        }}
-        className={`font-mono-num bg-transparent text-right font-semibold outline-none focus-visible:outline-none disabled:cursor-not-allowed ${
-          compact
-            ? 'w-[1.85rem] text-[12px] leading-none'
-            : 'w-[2.15rem] text-[16px] leading-none sm:text-[13.5px]'
-        }`}
-        style={{
-          color: highlighted ? 'var(--cc-copper-ink)' : 'var(--cc-ink)',
-        }}
-      />
-      <span
-        aria-hidden="true"
-        className={`font-mono-num select-none font-medium text-[var(--cc-muted)] ${
-          compact ? 'ml-0.5 text-[10.5px]' : 'ml-0.5 text-[11.5px]'
-        }`}
-      >
-        %
-      </span>
-    </label>
-  );
-};
-
 export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   ingredients,
   guess,
@@ -1376,40 +1231,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     session.latestGuess = next;
   };
 
-  const typedIndicesRef = useRef<Set<number>>(new Set());
-  const editSessionRef = useRef<{
-    index: number;
-    startGuess: number[];
-    preserve: Set<number>;
-  } | null>(null);
-
-  const ingredientKey = useMemo(
-    () => ingredients.map((ing) => ing.id).join('|'),
-    [ingredients],
-  );
-
-  useEffect(() => {
-    typedIndicesRef.current.clear();
-    editSessionRef.current = null;
-  }, [ingredientKey, revealed]);
-
-  const getMaxAllowedForLayer = (index: number): number => {
-    const locks = latestLockedRef.current;
-    const vals = latestGuessRef.current;
-    let otherLockedSum = 0;
-    let otherUnlockedCount = 0;
-    for (let i = 0; i < ingredients.length; i += 1) {
-      if (i === index) continue;
-      if (locks[i]) {
-        otherLockedSum += vals[i] ?? 0;
-      } else {
-        otherUnlockedCount += 1;
-      }
-    }
-    if (otherUnlockedCount === 0) return vals[index] ?? 0;
-    return Math.max(0, 100 - otherLockedSum);
-  };
-
   const triggerLayerWave = (index: number, delta: number) => {
     if (!prefersReducedMotion && ingredients.length > 1 && delta !== 0) {
       const adjacentDivider =
@@ -1423,68 +1244,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     }
   };
 
-  const handleBeginTypedEdit = (index: number) => {
-    const preserve = new Set(typedIndicesRef.current);
-    preserve.delete(index);
-    editSessionRef.current = {
-      index,
-      startGuess: [...latestGuessRef.current],
-      preserve,
-    };
-  };
-
-  const handlePreviewTypedValue = (index: number, targetPct: number) => {
-    if (revealed || latestLockedRef.current[index]) return;
-    const session =
-      editSessionRef.current && editSessionRef.current.index === index
-        ? editSessionRef.current
-        : {
-            index,
-            startGuess: [...latestGuessRef.current],
-            preserve: new Set(
-              [...typedIndicesRef.current].filter((idx) => idx !== index),
-            ),
-          };
-    editSessionRef.current = session;
-
-    const prev = latestGuessRef.current;
-    const next = setIngredientPercentage(
-      session.startGuess,
-      index,
-      targetPct,
-      latestLockedRef.current,
-      session.preserve,
-    );
-    if (arraysEqual(next, prev)) return;
-    const delta = (next[index] ?? 0) - (prev[index] ?? 0);
-    latestGuessRef.current = next;
-    onFirstInteract?.();
-    onChangeGuess(next);
-    playTickSound(muted, next[index] ?? 50);
-    triggerLayerWave(index, delta);
-  };
-
-  const handleCommitTypedEdit = (index: number, finalPct: number) => {
-    if (!revealed && !latestLockedRef.current[index]) {
-      handlePreviewTypedValue(index, finalPct);
-      typedIndicesRef.current.add(index);
-    }
-    if (editSessionRef.current?.index === index) {
-      editSessionRef.current = null;
-    }
-  };
-
-  const handleCancelTypedEdit = (index: number) => {
-    const session = editSessionRef.current;
-    if (session && session.index === index) {
-      if (!arraysEqual(session.startGuess, latestGuessRef.current)) {
-        latestGuessRef.current = session.startGuess;
-        onChangeGuess(session.startGuess);
-      }
-      editSessionRef.current = null;
-    }
-  };
-
   const finishPointerDrag = (dividerIdx: number) => {
     const session = dragSessionRef.current;
     if (!session || session.divider !== dividerIdx) return;
@@ -1492,7 +1251,6 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     dragSessionRef.current = null;
     setDraggingDivider(null);
     wavePhysicsRef.current.dragging = false;
-    typedIndicesRef.current.clear();
   };
 
   const handleNudge = (index: number, delta: number) => {
@@ -2813,21 +2571,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                           onNudge={(step) => handleNudge(i, step)}
                           sizeClass="h-6 w-6"
                         />
-                        <PercentInput
-                          value={currentPct}
-                          maxAllowed={getMaxAllowedForLayer(i)}
-                          ingredientName={ing.name}
-                          disabled={isLocked}
-                          highlighted={isTouchedByDivider}
-                          compact
-                          onBeginEdit={() => handleBeginTypedEdit(i)}
-                          onPreviewValue={(val) =>
-                            handlePreviewTypedValue(i, val)
-                          }
-                          onCommitEdit={(val) => handleCommitTypedEdit(i, val)}
-                          onCancelEdit={() => handleCancelTypedEdit(i)}
-                          onNudge={(step) => handleNudge(i, step)}
-                        />
+                        <span
+                          className="font-mono-num min-w-[2.25rem] text-center text-[12px] font-semibold transition-[color] duration-150"
+                          style={{
+                            color: isTouchedByDivider
+                              ? 'var(--cc-copper-ink)'
+                              : 'var(--cc-ink)',
+                          }}
+                        >
+                          {currentPct}%
+                        </span>
                         <NudgeButton
                           direction="up"
                           ingredientName={ing.name}
@@ -3076,35 +2829,46 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                   </span>
                 </div>
 
-                {/* First-time anchored "Drag" callout beside/above the top handle */}
+                {/* First-time anchored "Drag here" helper beside/above the top bobbing handle */}
                 {isCoachTarget && (
                   <div
                     aria-hidden="true"
                     className={`pointer-events-none absolute z-30 flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--cc-copper)] bg-[var(--cc-surface-raised)] font-semibold text-[var(--cc-copper-ink)] shadow-sm ${
                       isDesktop
                         ? 'px-2.5 py-1 text-[11.5px]'
-                        : 'px-2 py-0.5 text-[11px]'
+                        : 'px-2.5 py-0.5 text-[11px]'
                     }`}
                     style={
                       isDesktop
                         ? {
                             top: `${topPct}%`,
-                            left: `calc(${leftPct}% + 22px)`,
+                            left: `calc(${leftPct}% + 24px)`,
                             transform: 'translateY(-50%)',
                           }
                         : {
-                            top: `calc(${topPct}% - 22px)`,
-                            right: '2px',
+                            top: `calc(${topPct}% - 24px)`,
+                            right: '14px',
                             transform: 'translateY(-100%)',
                           }
                     }
                   >
+                    {isDesktop ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 -left-[5px] h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-[var(--cc-copper)] bg-[var(--cc-surface-raised)]"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-[5px] left-[16px] h-2 w-2 rotate-45 border-r border-b border-[var(--cc-copper)] bg-[var(--cc-surface-raised)]"
+                      />
+                    )}
                     <ChevronsUpDown
                       size={12}
-                      strokeWidth={2}
+                      strokeWidth={2.1}
                       className="shrink-0 text-[var(--cc-copper)]"
                     />
-                    <span>{isDesktop ? 'Drag up or down' : 'Drag'}</span>
+                    <span>Drag here</span>
                   </div>
                 )}
               </React.Fragment>
@@ -3353,20 +3117,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         onNudge={(step) => handleNudge(i, step)}
                         sizeClass="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8"
                       />
-                      <PercentInput
-                        value={currentPct}
-                        maxAllowed={getMaxAllowedForLayer(i)}
-                        ingredientName={ing.name}
-                        disabled={isLocked}
-                        highlighted={isTouchedByDivider}
-                        onBeginEdit={() => handleBeginTypedEdit(i)}
-                        onPreviewValue={(val) =>
-                          handlePreviewTypedValue(i, val)
-                        }
-                        onCommitEdit={(val) => handleCommitTypedEdit(i, val)}
-                        onCancelEdit={() => handleCancelTypedEdit(i)}
-                        onNudge={(step) => handleNudge(i, step)}
-                      />
+                      <span
+                        className="font-mono-num min-w-[2.4rem] text-center text-[13px] font-semibold transition-[color] duration-150"
+                        style={{
+                          color: isTouchedByDivider
+                            ? 'var(--cc-copper-ink)'
+                            : 'var(--cc-ink)',
+                        }}
+                      >
+                        {currentPct}%
+                      </span>
                       <NudgeButton
                         direction="up"
                         ingredientName={ing.name}
