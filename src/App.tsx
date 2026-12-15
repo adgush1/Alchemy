@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Check,
-  ChevronsUpDown,
   FileText,
   FlaskConical,
   RotateCcw,
   Shuffle,
-  X,
 } from 'lucide-react';
 import {
   CATEGORY_META,
@@ -27,14 +24,12 @@ import {
   loadArchiveProgress,
   loadDailyProgress,
   loadMuted,
-  loadOnboardingDone,
   loadStats,
   loadTheme,
   recordEditionCompletion,
   saveArchiveProgress,
   saveDailyProgress,
   saveMuted,
-  saveOnboardingDone,
   saveTheme,
 } from './lib/storage';
 import {
@@ -182,15 +177,6 @@ export function App() {
   const [activeDivider, setActiveDivider] = useState<number | null>(null);
   const [revealPulse, setRevealPulse] = useState<number>(0);
   const [hasInteracted, setHasInteracted] = useState<boolean>(false);
-  const [onboardingDone, setOnboardingDone] = useState<boolean>(
-    () =>
-      loadOnboardingDone() ||
-      stats.editionsCompleted > 0 ||
-      Object.keys(dailyProgress.results).length > 0,
-  );
-  const [hasAdjustedFirstMix, setHasAdjustedFirstMix] = useState<boolean>(false);
-  const [armedDefaultPour, setArmedDefaultPour] = useState<boolean>(false);
-  const [coachNudgePulse, setCoachNudgePulse] = useState<number>(0);
   const [announcement, setAnnouncement] = useState<string>('');
 
   const [summaryOpen, setSummaryOpen] = useState<boolean>(false);
@@ -491,8 +477,6 @@ export function App() {
     (nextGuess: number[]) => {
       if (isRevealed) return;
       setHasInteracted(true);
-      setHasAdjustedFirstMix(true);
-      setArmedDefaultPour(false);
       if (mode === 'practice') {
         setPracticeGuess(nextGuess);
         return;
@@ -539,7 +523,6 @@ export function App() {
     playButtonClick(muted, 'soft');
     const even = createInitialGuess(activePuzzle.ingredients.length);
     const unlocked = activePuzzle.ingredients.map(() => false);
-    setArmedDefaultPour(false);
     if (mode === 'practice') {
       setPracticeGuess(even);
       setPracticeLocked(unlocked);
@@ -568,33 +551,8 @@ export function App() {
     return currentGuess.some((val, idx) => val !== even[idx]);
   }, [activePuzzle, isRevealed, currentLocked, currentGuess]);
 
-  const handleDismissCoach = useCallback(() => {
-    playButtonClick(muted, 'soft');
-    setOnboardingDone(true);
-    setArmedDefaultPour(false);
-    saveOnboardingDone(true);
-  }, [muted]);
-
   const handlePourAndReveal = () => {
     if (isRevealed || !activePuzzle) return;
-
-    // On a brand-new player's first question, guard against accidentally submitting
-    // the untouched 25/25/25/25 default before they discover how to adjust layers.
-    if (!onboardingDone && !hasAdjustedFirstMix && !armedDefaultPour) {
-      playButtonClick(muted, 'soft');
-      setArmedDefaultPour(true);
-      setCoachNudgePulse((n) => n + 1);
-      announce(
-        'Move a copper handle, tap minus or plus, or type a percentage first to set your guess, or tap Pour and Reveal again to submit an equal split.'
-      );
-      return;
-    }
-
-    if (!onboardingDone) {
-      setOnboardingDone(true);
-      saveOnboardingDone(true);
-    }
-    setArmedDefaultPour(false);
 
     const actual = activePuzzle.ingredients.map((ing) => ing.percentage);
     const score = calculatePurityScore(currentGuess, actual);
@@ -655,7 +613,6 @@ export function App() {
     playTabSelect(muted, roundIndex);
     setHoveredIndex(null);
     setActiveDivider(null);
-    setArmedDefaultPour(false);
     commitProgress({
       ...activeProgress,
       currentRound: roundIndex,
@@ -684,7 +641,6 @@ export function App() {
     playButtonClick(muted, 'primary');
     setHoveredIndex(null);
     setActiveDivider(null);
-    setArmedDefaultPour(false);
     if (mode === 'practice') {
       const poolLen = practicePool.length;
       let nextCursor = practiceCursorRef.current + 1;
@@ -785,7 +741,6 @@ export function App() {
     setScreen('play');
     setHoveredIndex(null);
     setActiveDivider(null);
-    setArmedDefaultPour(false);
   };
 
   const practiceAvgScore =
@@ -848,9 +803,6 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, isRevealed, anyOverlayOpen]);
-
-  const showFirstTimeCoach = !onboardingDone && !isRevealed;
-  const showDragCoach = showFirstTimeCoach && !hasAdjustedFirstMix;
 
   if (screen === 'play' && !activePuzzle) {
     return null;
@@ -1029,66 +981,6 @@ export function App() {
                     </div>
                   </div>
 
-                  {/* 1b. Compact First-Time Step Coach (shown only until first Pour & Reveal) */}
-                  {showFirstTimeCoach && (
-                    <aside
-                      aria-label="Quick start guide"
-                      className={`mt-1.5 flex w-full max-w-2xl items-center justify-between gap-2 rounded-[12px] border px-2.5 py-1.5 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:mt-2 sm:px-3 ${
-                        hasAdjustedFirstMix
-                          ? 'border-[var(--cc-primary)]/45 bg-[var(--cc-surface)]/92'
-                          : 'border-[var(--cc-copper)]/65 bg-[var(--cc-surface)]/92'
-                      }`}
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] ${
-                            hasAdjustedFirstMix
-                              ? 'bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
-                              : 'bg-[var(--cc-copper)] text-[var(--cc-primary-ink)]'
-                          }`}
-                        >
-                          {hasAdjustedFirstMix ? (
-                            <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-                          ) : (
-                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          {hasAdjustedFirstMix ? (
-                            <p className="text-[11.5px] leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[12.5px]">
-                              <span className="font-semibold text-[var(--cc-primary)]">
-                                Step 2 of 2:
-                              </span>{' '}
-                              Keep tuning or lock a layer, then tap{' '}
-                              <span className="font-semibold">Pour &amp; Reveal</span>{' '}
-                              below the jar.
-                            </p>
-                          ) : (
-                            <p className="text-[11.5px] leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[12.5px]">
-                              <span className="font-semibold text-[var(--cc-copper-ink)]">
-                                Step 1 of 2:
-                              </span>{' '}
-                              Drag handles, tap{' '}
-                              <span className="font-mono-num font-semibold">− / +</span>, or type any{' '}
-                              <span className="font-mono-num font-semibold">%</span> to mix.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleDismissCoach}
-                        aria-label="Dismiss quick start guide"
-                        title="Dismiss tip"
-                        className="ui-press hit-target-44 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
-                      >
-                        <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    </aside>
-                  )}
-
                   {/* 2. Dead-Center Hero ConcoctVessel + Persistent Action Dock right beneath the jar */}
                   <div className="mt-1 flex w-full max-w-[920px] items-center justify-center pb-3 sm:mt-1.5">
                     <ConcoctVessel
@@ -1105,8 +997,6 @@ export function App() {
                       hoveredIndex={hoveredIndex}
                       onHoverIndex={setHoveredIndex}
                       onActiveDividerChange={setActiveDivider}
-                      showDragCoach={showDragCoach}
-                      coachNudgePulse={coachNudgePulse}
                       actionSlot={
                         !isRevealed ? (
                           <>
@@ -1121,11 +1011,7 @@ export function App() {
                                   strokeWidth={1.85}
                                   aria-hidden="true"
                                 />
-                                <span>
-                                  {armedDefaultPour
-                                    ? 'Pour Even Split Anyway'
-                                    : 'Pour & Reveal'}
-                                </span>
+                                <span>Pour &amp; Reveal</span>
                               </button>
 
                               {isMixModified && (
@@ -1146,20 +1032,10 @@ export function App() {
                               )}
                             </div>
 
-                            {armedDefaultPour ? (
-                              <p
-                                role="status"
-                                className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
-                              >
-                                Drag a handle, tap − / +, or type a % first — or tap again to pour an even split.
+                            {!hasInteracted && (
+                              <p className="text-center text-[11.5px] text-[var(--cc-ink-secondary)]">
+                                Drag handles, tap − / +, or type any % directly
                               </p>
-                            ) : (
-                              !hasInteracted &&
-                              !showFirstTimeCoach && (
-                                <p className="text-center text-[11.5px] text-[var(--cc-ink-secondary)]">
-                                  Drag handles, tap − / +, or type any % directly
-                                </p>
-                              )
                             )}
                           </>
                         ) : (
