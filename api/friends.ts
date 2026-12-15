@@ -2,32 +2,70 @@ import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ensureSchema, getSql, isDbConfigured } from '../server/db.js';
 import {
+  authenticateSession,
+  buildSessionCookie,
   generateInviteCode,
-  getSessionUserId,
+  getSessionSecret,
   normalizeUsername,
+  validateUsername,
 } from '../server/auth.js';
+import { enforceRateLimit } from '../server/rateLimit.js';
+import {
+  applyApiSecurityHeaders,
+  getClientIpHash,
+  getJsonObjectBody,
+  getPgErrorCode,
+  isValidInviteCode,
+  isValidUuid,
+  verifyMutatingRequest,
+} from '../server/security.js';
 
-function getAction(req: VercelRequest): string {
+const MAX_FRIENDS = 200;
+const MAX_PENDING_OUTGOING = 50;
+
+function getAction(req: VercelRequest, body?: Record<string, unknown> | null): string {
   const q = req.query.action;
   if (typeof q === 'string' && q) return q;
-  if (req.body && typeof req.body === 'object' && typeof req.body.action === 'string') {
-    return req.body.action;
+  if (body && typeof body.action === 'string') {
+    return body.action;
   }
   return '';
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  applyApiSecurityHeaders(res);
+
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+
   if (!isDbConfigured()) {
-    return res.status(503).json({ error: 'Database is not connected yet.' });
+    return res.status(503).json({ error: 'Friends service is temporarily unavailable.' });
   }
 
   try {
     await ensureSchema();
     const sql = getSql();
+    const secret = getSessionSecret();
+    const ipHash = getClientIpHash(req, secret);
 
     // Public invite preview lookup: GET /api/friends?invite=<code>
     if (req.method === 'GET' && typeof req.query.invite === 'string' && req.query.invite.trim()) {
+      if (
+        !(await enforceRateLimit(
+          sql,
+          res,
+          `friends:preview:${ipHash}`,
+          20,
+          600,
+          'Too many invite lookups. Please try again later.',
+        ))
+      ) {
+        return;
+      }
+
       const code = req.query.invite.trim();
+      if (!isValidInviteCode(code)) {
+        return res.status(200).json({ inviter: null });
+      }
       const rows = (await sql`
         SELECT username, display_name
         FROM users
@@ -40,12 +78,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ inviter });
     }
 
-    const uid = getSessionUserId(req.headers.cookie);
-    if (!uid) {
+    const session = await authenticateSession(sql, req.headers.cookie);
+    if (!session) {
       return res.status(401).json({ error: 'Sign in required.' });
     }
+    if (session.refreshedCookie) {
+      res.setHeader(
+        'Set-Cookie',
+        buildSessionCookie(
+          session.refreshedCookie.token,
+          isProd,
+          session.refreshedCookie.maxAgeSeconds,
+        ),
+      );
+    }
+    const uid = session.uid;
 
     if (req.method === 'GET') {
+      if (
+        !(await enforceRateLimit(
+          sql,
+          res,
+          `friends:get:${uid}`,
+          60,
+          300,
+        ))
+      ) {
+        return;
+      }
+
       const meRows = (await sql`
         SELECT invite_code, share_answers
         FROM users
@@ -126,13 +187,48 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (req.method === 'POST') {
-      const action = getAction(req);
-      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      if (!verifyMutatingRequest(req, res, isProd)) {
+        return;
+      }
+      if (
+        !(await enforceRateLimit(
+          sql,
+          res,
+          `friends:mut:${uid}`,
+          30,
+          600,
+        ))
+      ) {
+        return;
+      }
+
+      const body = getJsonObjectBody(req);
+      if (!body) {
+        return res.status(400).json({ error: 'Invalid request body.' });
+      }
+      const action = getAction(req, body);
 
       if (action === 'add-by-username') {
-        const targetUsername = normalizeUsername(String(body.username ?? ''));
-        if (!targetUsername) {
+        if (
+          !(await enforceRateLimit(
+            sql,
+            res,
+            `friends:add:${uid}`,
+            15,
+            600,
+            'Too many friend requests. Please wait a few minutes.',
+          ))
+        ) {
+          return;
+        }
+
+        if (typeof body.username !== 'string') {
           return res.status(400).json({ error: 'Enter a username to add.' });
+        }
+        const targetUsername = normalizeUsername(body.username);
+        const usernameErr = validateUsername(targetUsername);
+        if (usernameErr) {
+          return res.status(400).json({ error: usernameErr });
         }
 
         const targetRows = (await sql`
@@ -170,16 +266,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(200).json({ status: 'already_pending', targetUsername: target.username });
         }
 
-        await sql`
-          INSERT INTO friendships (id, requester_id, addressee_id, status)
-          VALUES (${randomUUID()}, ${uid}, ${target.id}, 'pending')
-        `;
+        const counts = (await sql`
+          SELECT
+            COUNT(*) FILTER (WHERE status = 'accepted')::integer AS friend_count,
+            COUNT(*) FILTER (WHERE status = 'pending' AND requester_id = ${uid})::integer AS outgoing_count
+          FROM friendships
+          WHERE requester_id = ${uid} OR addressee_id = ${uid}
+        `) as Array<{ friend_count: number; outgoing_count: number }>;
+
+        if ((counts[0]?.friend_count ?? 0) >= MAX_FRIENDS) {
+          return res.status(400).json({ error: `You can have at most ${MAX_FRIENDS} friends.` });
+        }
+        if ((counts[0]?.outgoing_count ?? 0) >= MAX_PENDING_OUTGOING) {
+          return res.status(400).json({ error: 'You have too many pending outgoing friend requests.' });
+        }
+
+        try {
+          await sql`
+            INSERT INTO friendships (id, requester_id, addressee_id, status)
+            VALUES (${randomUUID()}, ${uid}, ${target.id}, 'pending')
+          `;
+        } catch (err) {
+          if (getPgErrorCode(err) === '23505') {
+            return res.status(200).json({ status: 'already_pending', targetUsername: target.username });
+          }
+          throw err;
+        }
         return res.status(201).json({ status: 'pending', targetUsername: target.username });
       }
 
       if (action === 'accept-invite') {
-        const inviteCode = String(body.inviteCode ?? '').trim();
-        if (!inviteCode) {
+        if (typeof body.inviteCode !== 'string') {
+          return res.status(400).json({ error: 'Invalid invite link.' });
+        }
+        const inviteCode = body.inviteCode.trim();
+        if (!isValidInviteCode(inviteCode)) {
           return res.status(400).json({ error: 'Invalid invite link.' });
         }
 
@@ -210,10 +331,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             await sql`UPDATE friendships SET status = 'accepted' WHERE id = ${existing[0].id}`;
           }
         } else {
-          await sql`
-            INSERT INTO friendships (id, requester_id, addressee_id, status)
-            VALUES (${randomUUID()}, ${inviter.id}, ${uid}, 'accepted')
-          `;
+          const countRows = (await sql`
+            SELECT COUNT(*)::integer AS friend_count
+            FROM friendships
+            WHERE status = 'accepted'
+              AND (requester_id = ${uid} OR addressee_id = ${uid})
+          `) as Array<{ friend_count: number }>;
+          if ((countRows[0]?.friend_count ?? 0) >= MAX_FRIENDS) {
+            return res.status(400).json({ error: `You can have at most ${MAX_FRIENDS} friends.` });
+          }
+
+          try {
+            await sql`
+              INSERT INTO friendships (id, requester_id, addressee_id, status)
+              VALUES (${randomUUID()}, ${inviter.id}, ${uid}, 'accepted')
+            `;
+          } catch (err) {
+            if (getPgErrorCode(err) !== '23505') {
+              throw err;
+            }
+          }
         }
 
         return res.status(200).json({
@@ -227,12 +364,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (action === 'respond') {
-        const requestId = String(body.requestId ?? '');
-        const accept = Boolean(body.accept);
-        if (!requestId) {
-          return res.status(400).json({ error: 'Missing requestId.' });
+        if (typeof body.requestId !== 'string' || typeof body.accept !== 'boolean') {
+          return res.status(400).json({ error: 'Invalid friend request response.' });
         }
-        if (accept) {
+        const requestId = body.requestId.trim();
+        if (!isValidUuid(requestId)) {
+          return res.status(400).json({ error: 'Invalid requestId.' });
+        }
+        if (body.accept) {
+          const countRows = (await sql`
+            SELECT COUNT(*)::integer AS friend_count
+            FROM friendships
+            WHERE status = 'accepted'
+              AND (requester_id = ${uid} OR addressee_id = ${uid})
+          `) as Array<{ friend_count: number }>;
+          if ((countRows[0]?.friend_count ?? 0) >= MAX_FRIENDS) {
+            return res.status(400).json({ error: `You can have at most ${MAX_FRIENDS} friends.` });
+          }
+
           await sql`
             UPDATE friendships
             SET status = 'accepted'
@@ -248,9 +397,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (action === 'remove') {
-        const friendId = String(body.friendId ?? '');
-        if (!friendId) {
+        if (typeof body.friendId !== 'string') {
           return res.status(400).json({ error: 'Missing friendId.' });
+        }
+        const friendId = body.friendId.trim();
+        if (!isValidUuid(friendId)) {
+          return res.status(400).json({ error: 'Invalid friendId.' });
         }
         await sql`
           DELETE FROM friendships
@@ -261,11 +413,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (action === 'rotate-invite') {
-        const nextCode = generateInviteCode();
-        await sql`
-          UPDATE users SET invite_code = ${nextCode} WHERE id = ${uid}
-        `;
-        return res.status(200).json({ inviteCode: nextCode });
+        if (
+          !(await enforceRateLimit(
+            sql,
+            res,
+            `friends:rotate:${uid}`,
+            10,
+            3600,
+            'Too many invite resets. Please try again later.',
+          ))
+        ) {
+          return;
+        }
+
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const nextCode = generateInviteCode();
+          try {
+            await sql`
+              UPDATE users SET invite_code = ${nextCode} WHERE id = ${uid}
+            `;
+            return res.status(200).json({ inviteCode: nextCode });
+          } catch (err) {
+            if (getPgErrorCode(err) === '23505') {
+              continue;
+            }
+            throw err;
+          }
+        }
+        return res.status(500).json({ error: 'Could not rotate invite code.' });
       }
 
       return res.status(400).json({ error: 'Unknown friends action.' });

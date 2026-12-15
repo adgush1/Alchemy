@@ -8,6 +8,7 @@ import {
   getScoreTone,
   nudgeIngredient,
   redistributeLayers,
+  setIngredientPercentage,
 } from '../lib/scoring';
 import {
   loadArchiveProgress,
@@ -145,6 +146,51 @@ describe('nudgeIngredient', () => {
     expect(
       nudgeIngredient([40, 30, 30], 0, 5, [false, true, true])
     ).toEqual([40, 30, 30]);
+  });
+});
+
+describe('setIngredientPercentage', () => {
+  it('sets an exact integer percentage and rebalances unlocked layers proportionally to sum to 100', () => {
+    const res = setIngredientPercentage([25, 25, 25, 25], 0, 55);
+    expect(res).toEqual([55, 15, 15, 15]);
+    expect(res.reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it('preserves previously typed unlocked layers while untouched layers can absorb the remainder', () => {
+    const step1 = setIngredientPercentage([25, 25, 25, 25], 0, 56, undefined, new Set());
+    expect(step1).toEqual([56, 15, 15, 14]);
+
+    const step2 = setIngredientPercentage(step1, 1, 19, undefined, new Set([0]));
+    expect(step2[0]).toBe(56);
+    expect(step2[1]).toBe(19);
+    expect(step2.reduce((a, b) => a + b, 0)).toBe(100);
+
+    const step3 = setIngredientPercentage(step2, 2, 13, undefined, new Set([0, 1]));
+    expect(step3).toEqual([56, 19, 13, 12]);
+  });
+
+  it('scales down preserved layers cleanly when a new value overflows remaining room', () => {
+    const res = setIngredientPercentage([50, 30, 10, 10], 2, 60, undefined, new Set([0, 1]));
+    expect(res[2]).toBe(60);
+    expect(res[3]).toBe(0);
+    expect(res.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(res.every((v) => Number.isInteger(v) && v >= 0)).toBe(true);
+  });
+
+  it('respects locked layers and clamps bounds cleanly', () => {
+    expect(
+      setIngredientPercentage([40, 30, 30], 1, 50, [false, true, false])
+    ).toEqual([40, 30, 30]);
+
+    // Locked index 1 holds 30, so index 0 can reach at most 70
+    expect(
+      setIngredientPercentage([40, 30, 30], 0, 95, [false, true, false])
+    ).toEqual([70, 30, 0]);
+
+    // Negative clamps to 0
+    expect(
+      setIngredientPercentage([40, 30, 30], 0, -10, [false, true, false])
+    ).toEqual([0, 30, 70]);
   });
 });
 

@@ -1,5 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Clock, Copy, Download, Flame, Users, X } from 'lucide-react';
+import {
+  Archive,
+  Check,
+  ChevronRight,
+  Clock,
+  Copy,
+  Download,
+  Flame,
+  FlaskConical,
+  Users,
+  X,
+} from 'lucide-react';
 import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
 import { playButtonClick, playSuccessPing } from '../lib/audio';
 import { resolvePuzzleVisuals } from '../lib/materialVisuals';
@@ -30,6 +41,8 @@ export interface SummaryModalProps {
   onInspectRound: (roundIndex: number) => void;
   onOpenFriends?: () => void;
   onOpenAuth?: () => void;
+  onOpenArchive?: () => void;
+  onStartPractice?: () => void;
   onAnnounce: (message: string) => void;
 }
 
@@ -123,6 +136,8 @@ export function SummaryModal({
   onInspectRound,
   onOpenFriends,
   onOpenAuth,
+  onOpenArchive,
+  onStartPractice,
   onAnnounce,
 }: SummaryModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -338,6 +353,12 @@ export function SummaryModal({
 
           {/* 5 miniature twin stacked-bar comparisons */}
           <div className="mt-3 space-y-1.5" aria-label="Round by round comparison">
+            <div className="flex items-center justify-between px-0.5 text-[11px] text-[var(--cc-muted)]">
+              <span className="font-medium text-[var(--cc-ink-secondary)]">
+                Specimen Breakdown
+              </span>
+              <span>Tap any row to inspect</span>
+            </div>
             {puzzles.map((puzzle, idx) => {
               const res = results[idx];
               if (!res) return null;
@@ -359,17 +380,24 @@ export function SummaryModal({
                     onInspectRound(idx);
                   }}
                   style={{ '--stagger-i': idx } as React.CSSProperties}
-                  className="ui-stagger-item ui-press block w-full rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3 py-2 text-left transition-[border-color] duration-150 hover:border-[var(--cc-copper)]"
+                  className="ui-stagger-item ui-press group block w-full rounded-[12px] border border-[var(--cc-border)] bg-[var(--cc-surface-raised)] px-3 py-2 text-left transition-[border-color] duration-150 hover:border-[var(--cc-copper)]"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate text-[13px] font-medium text-[var(--cc-ink)]">
                       {puzzle.title}
                     </span>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 font-mono-num text-[11px] font-semibold ${badgeColor}`}
-                    >
-                      {res.score} / 100
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono-num text-[11px] font-semibold ${badgeColor}`}
+                      >
+                        {res.score} / 100
+                      </span>
+                      <ChevronRight
+                        className="ui-arrow-nudge h-3.5 w-3.5 text-[var(--cc-muted)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <StackedComparisonBar values={res.guess} puzzle={puzzle} label="Your" theme={theme} />
@@ -422,6 +450,31 @@ export function SummaryModal({
                   : 'Sign in to Compare Scores with Friends'}
               </span>
             </button>
+          )}
+
+          {(onOpenArchive || onStartPractice) && (
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {onOpenArchive && (
+                <button
+                  type="button"
+                  onClick={onOpenArchive}
+                  className="ui-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]"
+                >
+                  <Archive className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Play Archive</span>
+                </button>
+              )}
+              {onStartPractice && (
+                <button
+                  type="button"
+                  onClick={onStartPractice}
+                  className="ui-press flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--cc-ink-secondary)] hover:border-[var(--cc-primary)] hover:text-[var(--cc-primary)]"
+                >
+                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[var(--cc-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Practice Lab</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 

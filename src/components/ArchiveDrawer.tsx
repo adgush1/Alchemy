@@ -145,6 +145,8 @@ export function ArchiveDrawer({
     });
   }, [open, releasedCount, dailyEditionNumber, dailyProgress]);
 
+  const completedTotal = editions.filter((ed) => ed.isCompleted).length;
+
   return (
     <dialog
       ref={dialogRef}
@@ -163,12 +165,17 @@ export function ArchiveDrawer({
       <div className="cc-drawer-enter flex h-full max-h-dvh flex-col overflow-hidden border-l border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-[var(--cc-shadow-modal)]">
         {/* Drawer Header */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--cc-border)] px-5 py-4">
-          <h2
-            id={titleId}
-            className="font-display text-2xl font-medium text-[var(--cc-ink)]"
-          >
-            Edition Archive
-          </h2>
+          <div>
+            <h2
+              id={titleId}
+              className="font-display text-2xl font-medium text-[var(--cc-ink)]"
+            >
+              Edition Archive
+            </h2>
+            <p className="mt-0.5 font-mono-num text-[11px] text-[var(--cc-muted)]">
+              {completedTotal} of {editions.length} {editions.length === 1 ? 'edition' : 'editions'} completed
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}

@@ -21,7 +21,7 @@ const STEPS = [
   {
     title: 'Set your percentages',
     description:
-      'Drag any copper handle or liquid layer up and down, or tap − / + for fine tuning. All layers always add up to 100%.',
+      'Drag any copper handle or liquid layer up and down, tap − / + for 1% precision, or click any % to type a number directly. Layers always add up to 100%.',
     Icon: SlidersVertical,
   },
   {
@@ -193,6 +193,17 @@ function InteractiveMiniVessel({ muted }: { muted: boolean }) {
               {midPct}%
             </text>
           )}
+          <text
+            x="82"
+            y={secondSeamY + (MINI_TOP + MINI_HEIGHT - secondSeamY) / 2 + 3.5}
+            textAnchor="middle"
+            fill="var(--cc-pigment-cobalt-ink)"
+            fontSize="9.5"
+            fontWeight="600"
+            className="font-mono-num pointer-events-none"
+          >
+            {MINI_BOTTOM_PCT}%
+          </text>
           <line
             x1="44"
             y1={handleY}
@@ -363,6 +374,17 @@ function InteractiveMiniVessel({ muted }: { muted: boolean }) {
             className="font-mono-num"
           >
             23%
+          </text>
+          <text
+            x="258"
+            y={MINI_TOP + 0.925 * MINI_HEIGHT + 3.5}
+            textAnchor="middle"
+            fill="var(--cc-pigment-cobalt-ink)"
+            fontSize="9.5"
+            fontWeight="600"
+            className="font-mono-num"
+          >
+            15%
           </text>
         </g>
         <rect

@@ -1,4 +1,4 @@
-import { Check, FileText } from 'lucide-react';
+import { ArrowLeft, Check, FileText } from 'lucide-react';
 import { CATEGORY_META, ROUNDS_PER_EDITION } from '../data/puzzles';
 import { getScoreTone } from '../lib/scoring';
 import type { GameMode, PuzzleCategory, RoundResult } from '../types/game';
@@ -11,10 +11,12 @@ export interface ProgressRailProps {
   totalScore: number;
   onSelectRound: (roundIndex: number) => void;
   onOpenSummary: () => void;
+  onReturnToDaily?: () => void;
   practiceCategory: PuzzleCategory | 'all';
   onChangePracticeCategory: (category: PuzzleCategory | 'all') => void;
   practiceScore: number | null;
   practiceCount: number;
+  practiceAvgScore?: number | null;
 }
 
 const PRACTICE_CATEGORIES: Array<PuzzleCategory | 'all'> = [
@@ -57,10 +59,12 @@ export function ProgressRail({
   totalScore,
   onSelectRound,
   onOpenSummary,
+  onReturnToDaily,
   practiceCategory,
   onChangePracticeCategory,
   practiceScore,
   practiceCount,
+  practiceAvgScore = null,
 }: ProgressRailProps) {
   if (mode === 'practice') {
     return (
@@ -68,8 +72,18 @@ export function ProgressRail({
         aria-label="Practice category filter"
         className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/75 backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6 sm:py-2.5">
-          <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pr-4 sm:flex-wrap sm:overflow-visible sm:pr-0">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 sm:px-6 sm:py-2">
+          <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pr-2 sm:flex-wrap sm:overflow-visible sm:pr-0">
+            {onReturnToDaily && (
+              <button
+                type="button"
+                onClick={onReturnToDaily}
+                className="ui-press inline-flex min-h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)]"
+              >
+                <ArrowLeft className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Daily</span>
+              </button>
+            )}
             {PRACTICE_CATEGORIES.map((cat) => {
               const active = practiceCategory === cat;
               const label = cat === 'all' ? 'All' : CATEGORY_META[cat].label;
@@ -79,7 +93,7 @@ export function ProgressRail({
                   type="button"
                   onClick={() => onChangePracticeCategory(cat)}
                   aria-pressed={active}
-                  className={`ui-press min-h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
+                  className={`ui-press min-h-[30px] shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                     active
                       ? 'border-[var(--cc-primary)] bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
                       : 'border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)]'
@@ -91,13 +105,18 @@ export function ProgressRail({
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[var(--cc-ink-secondary)]">
+          <div className="flex items-center gap-2.5 text-xs text-[var(--cc-ink-secondary)]">
             <span className="font-mono-num">
-              Specimen #{practiceCount}
+              #{practiceCount}
             </span>
+            {practiceAvgScore !== null && (
+              <span className="font-mono-num text-[11px] text-[var(--cc-muted)]">
+                Avg {practiceAvgScore}
+              </span>
+            )}
             {practiceScore !== null && (
-              <span className="rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2.5 py-1 font-mono-num font-semibold text-[var(--cc-ink)]">
-                {practiceScore} / 100
+              <span className="rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-2 py-0.5 font-mono-num font-semibold text-[var(--cc-ink)]">
+                {practiceScore}/100
               </span>
             )}
           </div>
@@ -118,13 +137,25 @@ export function ProgressRail({
       aria-label="Edition progress"
       className="border-b border-[var(--cc-border)] bg-[var(--cc-surface)]/78 backdrop-blur-md"
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
-        {/* Left: Specimen counter (desktop; mobile uses the 1-5 tiles directly to save vertical height) */}
-        <div className="hidden items-center gap-2 text-xs font-medium text-[var(--cc-ink-secondary)] md:flex md:justify-self-start md:text-sm">
-          <span>Specimen</span>
-          <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
-            {currentRound + 1} / {ROUNDS_PER_EDITION}
-          </span>
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1.5 sm:px-6 sm:py-2 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
+        {/* Left: Specimen counter + return to Daily when in Archive */}
+        <div className="hidden items-center gap-2.5 text-xs font-medium text-[var(--cc-ink-secondary)] md:flex md:justify-self-start md:text-sm">
+          {mode === 'archive' && onReturnToDaily && (
+            <button
+              type="button"
+              onClick={onReturnToDaily}
+              className="ui-press inline-flex min-h-[28px] items-center gap-1 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)]"
+            >
+              <ArrowLeft className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Today&apos;s Daily</span>
+            </button>
+          )}
+          <div className="flex items-center gap-1.5">
+            <span>Specimen</span>
+            <span className="font-mono-num font-semibold text-[var(--cc-ink)]">
+              {currentRound + 1} / {ROUNDS_PER_EDITION}
+            </span>
+          </div>
         </div>
 
         {/* Center / Mobile-Left: 5 tactile rounded-square specimen nodes */}
@@ -168,7 +199,7 @@ export function ProgressRail({
                 aria-label={statusText}
                 aria-current={isCurrent ? 'step' : undefined}
                 title={statusText}
-                className={`ui-press hit-target-44 relative inline-flex h-9 w-9 flex-col items-center justify-center rounded-[10px] border font-mono-num text-xs font-semibold sm:h-10 sm:w-10 ${nodeClass}`}
+                className={`ui-press hit-target-44 relative inline-flex h-8 w-8 flex-col items-center justify-center rounded-[9px] border font-mono-num text-xs font-semibold sm:h-9 sm:w-9 ${nodeClass}`}
               >
                 {result ? (
                   <>
@@ -206,8 +237,19 @@ export function ProgressRail({
           })}
         </div>
 
-        {/* Right: Cumulative Purity & optional Report trigger */}
-        <div className="flex shrink-0 items-center gap-2 md:justify-self-end md:gap-2.5">
+        {/* Right: Cumulative Purity & optional Report / Daily return trigger */}
+        <div className="flex shrink-0 items-center gap-1.5 md:justify-self-end md:gap-2.5">
+          {mode === 'archive' && onReturnToDaily && (
+            <button
+              type="button"
+              onClick={onReturnToDaily}
+              aria-label="Return to today's daily edition"
+              className="ui-press inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--cc-ink)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] md:hidden"
+            >
+              <ArrowLeft className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Daily</span>
+            </button>
+          )}
           <div className="flex items-baseline gap-1 rounded-full border border-[var(--cc-border)]/80 bg-[var(--cc-surface-subtle)]/75 px-2.5 py-1 text-xs sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:text-sm">
             <span className="hidden text-[var(--cc-ink-secondary)] sm:inline">Purity</span>
             <span className="font-mono-num font-semibold text-[var(--cc-ink)]">

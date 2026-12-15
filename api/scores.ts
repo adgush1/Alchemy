@@ -1,70 +1,251 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ensureSchema, getSql, isDbConfigured } from '../server/db.js';
-import { getSessionUserId } from '../server/auth.js';
+import { authenticateSession, buildSessionCookie } from '../server/auth.js';
+import { enforceRateLimit } from '../server/rateLimit.js';
+import {
+  applyApiSecurityHeaders,
+  getJsonObjectBody,
+  isDateKeyWithinDailyWindow,
+  isValidDateKey,
+  verifyMutatingRequest,
+} from '../server/security.js';
+import {
+  getEditionByNumber,
+  getEditionNumberForDate,
+  ROUNDS_PER_EDITION,
+} from '../src/data/puzzles.js';
+import { calculatePurityScore } from '../src/lib/scoring.js';
+
+const MS_PER_DAY = 86_400_000;
+
+function dateKeyToUtcDay(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+}
+
+/**
+ * Authoritatively computes current and best consecutive-day streaks from
+ * verified daily_scores rows in Postgres (never trusts client-supplied streaks).
+ */
+export function computeStreaksFromDateKeys(dateKeys: string[]): {
+  currentStreak: number;
+  bestStreak: number;
+} {
+  const uniqueDays = Array.from(
+    new Set(dateKeys.filter(isValidDateKey).map(dateKeyToUtcDay)),
+  ).sort((a, b) => a - b);
+
+  if (uniqueDays.length === 0) {
+    return { currentStreak: 0, bestStreak: 0 };
+  }
+
+  let bestStreak = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueDays.length; i += 1) {
+    if (uniqueDays[i] === uniqueDays[i - 1] + 1) {
+      running += 1;
+      if (running > bestStreak) {
+        bestStreak = running;
+      }
+    } else {
+      running = 1;
+    }
+  }
+
+  // Current streak is the trailing consecutive run ending at the latest played day
+  return { currentStreak: running, bestStreak };
+}
+
+/**
+ * Validates and scores submitted roundGuesses against the canonical edition
+ * puzzles on the server so clients cannot forge scores or store arbitrary JSON.
+ */
+export function verifyAndScoreDailySubmission(
+  dateKey: string,
+  rawRoundGuesses: unknown,
+): {
+  editionNumber: number;
+  roundGuesses: number[][];
+  roundScores: number[];
+  totalScore: number;
+} | null {
+  if (!Array.isArray(rawRoundGuesses) || rawRoundGuesses.length !== ROUNDS_PER_EDITION) {
+    return null;
+  }
+
+  const editionNumber = getEditionNumberForDate(dateKey);
+  const puzzles = getEditionByNumber(editionNumber);
+  if (puzzles.length !== ROUNDS_PER_EDITION) {
+    return null;
+  }
+
+  const sanitizedGuesses: number[][] = [];
+  const roundScores: number[] = [];
+
+  for (let i = 0; i < ROUNDS_PER_EDITION; i += 1) {
+    const puzzle = puzzles[i];
+    const candidate = rawRoundGuesses[i];
+    if (
+      !Array.isArray(candidate) ||
+      candidate.length !== puzzle.ingredients.length
+    ) {
+      return null;
+    }
+
+    let sum = 0;
+    const cleanGuess: number[] = [];
+    for (const val of candidate) {
+      if (
+        typeof val !== 'number' ||
+        !Number.isInteger(val) ||
+        val < 0 ||
+        val > 100
+      ) {
+        return null;
+      }
+      sum += val;
+      cleanGuess.push(val);
+    }
+
+    if (sum !== 100) {
+      return null;
+    }
+
+    const actual = puzzle.ingredients.map((ing) => ing.percentage);
+    const score = calculatePurityScore(cleanGuess, actual);
+    sanitizedGuesses.push(cleanGuess);
+    roundScores.push(score);
+  }
+
+  const totalScore = roundScores.reduce((acc, s) => acc + s, 0);
+  return {
+    editionNumber,
+    roundGuesses: sanitizedGuesses,
+    roundScores,
+    totalScore,
+  };
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  applyApiSecurityHeaders(res);
+
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+
   if (!isDbConfigured()) {
-    return res.status(503).json({ error: 'Database is not connected yet.' });
+    return res.status(503).json({ error: 'Leaderboard service is temporarily unavailable.' });
   }
 
   try {
     await ensureSchema();
     const sql = getSql();
-    const uid = getSessionUserId(req.headers.cookie);
-    if (!uid) {
+    const session = await authenticateSession(sql, req.headers.cookie);
+    if (!session) {
       return res.status(401).json({ error: 'Sign in required.' });
     }
+    if (session.refreshedCookie) {
+      res.setHeader(
+        'Set-Cookie',
+        buildSessionCookie(
+          session.refreshedCookie.token,
+          isProd,
+          session.refreshedCookie.maxAgeSeconds,
+        ),
+      );
+    }
+    const uid = session.uid;
 
     if (req.method === 'POST') {
-      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-      const dateKey = String(body.dateKey ?? '').trim();
-      const editionNumber = Number(body.editionNumber ?? 1);
-      const totalScore = Number(body.totalScore ?? 0);
-      const roundScores = Array.isArray(body.roundScores)
-        ? body.roundScores.map((n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0))))
-        : [];
-      const roundGuesses = Array.isArray(body.roundGuesses) ? body.roundGuesses : null;
-      const currentStreak = Math.max(0, Math.floor(Number(body.currentStreak) || 0));
-      const bestStreak = Math.max(currentStreak, Math.floor(Number(body.bestStreak) || 0));
+      if (!verifyMutatingRequest(req, res, isProd)) {
+        return;
+      }
+      if (
+        !(await enforceRateLimit(
+          sql,
+          res,
+          `scores:post:${uid}`,
+          30,
+          600,
+        ))
+      ) {
+        return;
+      }
 
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      const body = getJsonObjectBody(req);
+      if (!body) {
+        return res.status(400).json({ error: 'Invalid request body.' });
+      }
+
+      if (typeof body.dateKey !== 'string') {
         return res.status(400).json({ error: 'Invalid dateKey.' });
       }
-      if (!Number.isFinite(totalScore) || totalScore < 0 || totalScore > 500) {
-        return res.status(400).json({ error: 'Invalid totalScore.' });
+      const dateKey = body.dateKey.trim();
+      if (!isDateKeyWithinDailyWindow(dateKey)) {
+        return res.status(400).json({ error: 'Scores can only be submitted for today’s daily edition.' });
       }
 
+      const verified = verifyAndScoreDailySubmission(dateKey, body.roundGuesses);
+      if (!verified) {
+        return res.status(400).json({ error: 'Invalid round guesses.' });
+      }
+
+      // First submission for (user_id, date_key) is immutable to prevent score overwriting
       await sql`
         INSERT INTO daily_scores (user_id, date_key, edition_number, total_score, round_scores, round_guesses)
         VALUES (
           ${uid},
           ${dateKey},
-          ${Math.max(1, Math.floor(editionNumber))},
-          ${Math.round(totalScore)},
-          ${JSON.stringify(roundScores)}::jsonb,
-          ${roundGuesses ? JSON.stringify(roundGuesses) : null}::jsonb
+          ${verified.editionNumber},
+          ${verified.totalScore},
+          ${JSON.stringify(verified.roundScores)}::jsonb,
+          ${JSON.stringify(verified.roundGuesses)}::jsonb
         )
         ON CONFLICT (user_id, date_key)
-        DO UPDATE SET
-          total_score = EXCLUDED.total_score,
-          round_scores = EXCLUDED.round_scores,
-          round_guesses = EXCLUDED.round_guesses,
-          completed_at = NOW()
+        DO NOTHING
       `;
+
+      // Recompute streaks authoritatively from recorded daily_scores
+      const historyRows = (await sql`
+        SELECT date_key
+        FROM daily_scores
+        WHERE user_id = ${uid}
+        ORDER BY date_key ASC
+      `) as Array<{ date_key: string }>;
+
+      const { currentStreak, bestStreak } = computeStreaksFromDateKeys(
+        historyRows.map((r) => r.date_key),
+      );
 
       await sql`
         UPDATE users
-        SET current_streak = GREATEST(current_streak, ${currentStreak}),
+        SET current_streak = ${currentStreak},
             best_streak = GREATEST(best_streak, ${bestStreak})
         WHERE id = ${uid}
       `;
 
-      return res.status(200).json({ ok: true });
+      return res.status(200).json({
+        ok: true,
+        totalScore: verified.totalScore,
+        roundScores: verified.roundScores,
+        currentStreak,
+        bestStreak,
+      });
     }
 
     if (req.method === 'GET') {
+      if (
+        !(await enforceRateLimit(
+          sql,
+          res,
+          `scores:get:${uid}`,
+          60,
+          300,
+        ))
+      ) {
+        return;
+      }
+
       const dateKey = typeof req.query.dateKey === 'string' ? req.query.dateKey.trim() : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      if (!isValidDateKey(dateKey)) {
         return res.status(400).json({ error: 'Missing or invalid dateKey.' });
       }
 

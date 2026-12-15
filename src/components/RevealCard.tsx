@@ -1,20 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  FileText,
-  Shuffle,
-} from 'lucide-react';
 import { getScoreTone } from '../lib/scoring';
-import type { GameMode, Puzzle } from '../types/game';
+import type { Puzzle } from '../types/game';
 
 export interface RevealCardProps {
   puzzle: Puzzle;
   score: number;
-  mode: GameMode;
-  isEditionComplete: boolean;
-  hasNextRound: boolean;
-  onNext: () => void;
-  onViewReport: () => void;
 }
 
 const SEAL_COLOR_BY_TONE = {
@@ -22,6 +12,13 @@ const SEAL_COLOR_BY_TONE = {
   close: 'var(--cc-primary)',
   warm: 'var(--cc-warn)',
   off: 'var(--cc-danger)',
+} as const;
+
+const VERDICT_BY_TONE = {
+  master: 'Master Pour',
+  close: 'Sharp Eye',
+  warm: 'Close Mix',
+  off: 'Off Balance',
 } as const;
 
 const SEAL_RADIUS = 22.5;
@@ -78,13 +75,13 @@ function ArchivalPurityStamp({
 
   return (
     <div
-      className="relative inline-flex h-[62px] w-[62px] shrink-0 items-center justify-center"
+      className="relative inline-flex h-[58px] w-[58px] shrink-0 items-center justify-center"
       style={{ color: sealColor }}
       aria-hidden="true"
     >
       <svg
-        width="62"
-        height="62"
+        width="58"
+        height="58"
         viewBox="0 0 58 58"
         fill="none"
         className="ui-check-pop h-full w-full"
@@ -125,10 +122,10 @@ function ArchivalPurityStamp({
         />
       </svg>
       <div className="font-mono-num absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="text-[19px] font-bold text-[var(--cc-ink)]">
+        <span className="text-[18px] font-bold text-[var(--cc-ink)]">
           {displayScore}
         </span>
-        <span className="mt-0.5 text-[8.5px] font-medium text-[var(--cc-muted)]">
+        <span className="mt-0.5 text-[8px] font-medium text-[var(--cc-muted)]">
           /100
         </span>
       </div>
@@ -139,22 +136,15 @@ function ArchivalPurityStamp({
 export function RevealCard({
   puzzle,
   score,
-  mode,
-  isEditionComplete,
-  hasNextRound,
-  onNext,
-  onViewReport,
 }: RevealCardProps) {
   const tone = getScoreTone(score);
   const sealColor = SEAL_COLOR_BY_TONE[tone];
-
-  const isPractice = mode === 'practice';
-  const showReportCta = !isPractice && (isEditionComplete || !hasNextRound);
+  const verdict = VERDICT_BY_TONE[tone];
 
   return (
     <section
       aria-label="Specimen reveal analysis"
-      className="ui-stagger-item relative mx-auto w-full max-w-2xl overflow-hidden rounded-[18px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/90 py-3.5 pr-4 pl-5 shadow-[var(--cc-shadow-card)] backdrop-blur-md sm:py-4 sm:pr-5 sm:pl-6"
+      className="ui-stagger-item relative mx-auto w-full max-w-2xl overflow-hidden rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/90 py-3 pr-4 pl-5 shadow-[var(--cc-shadow-card)] backdrop-blur-md sm:py-3.5 sm:pr-5 sm:pl-6"
     >
       {/* Subtle tone-tinted archival edge bar */}
       <span
@@ -163,62 +153,35 @@ export function RevealCard({
         style={{ backgroundColor: sealColor }}
       />
 
-      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
-        <div className="flex min-w-0 flex-1 items-start gap-3.5">
-          <ArchivalPurityStamp
-            key={`${puzzle.id}-${score}`}
-            score={score}
-            sealColor={sealColor}
-          />
+      <div className="flex min-w-0 items-start gap-3.5">
+        <ArchivalPurityStamp
+          key={`${puzzle.id}-${score}`}
+          score={score}
+          sealColor={sealColor}
+        />
 
-          <div className="min-w-0 flex-1">
-            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--cc-ink-secondary)]">
-              Purity
-              <span className="sr-only"> {score} out of 100</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.12em]"
+              style={{ color: sealColor }}
+            >
+              {verdict}
             </span>
-
-            <p className="mt-1 max-w-prose text-[13.5px] leading-relaxed text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[14.5px]">
-              {puzzle.labNote}
-            </p>
-            <p className="mt-1.5 font-mono-num text-[11px] text-[var(--cc-muted)]">
-              Source · {puzzle.source}
-            </p>
+            <span aria-hidden="true" className="text-[var(--cc-border-strong)]">
+              ·
+            </span>
+            <span className="font-mono-num text-[11px] font-medium text-[var(--cc-ink-secondary)]">
+              Purity {score}/100
+            </span>
           </div>
-        </div>
 
-        <div className="shrink-0 sm:self-center">
-          {showReportCta ? (
-            <button
-              type="button"
-              onClick={onViewReport}
-              className="cc-key-primary group inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] px-5 py-2.5 text-sm font-semibold sm:w-auto"
-            >
-              <FileText className="h-[17px] w-[17px] shrink-0" strokeWidth={1.85} aria-hidden="true" />
-              <span>View Lab Report</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onNext}
-              className="cc-key-primary group inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] ps-5 pe-4 py-2.5 text-sm font-semibold sm:w-auto"
-            >
-              {isPractice ? (
-                <>
-                  <Shuffle className="h-[17px] w-[17px] shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                  <span>Next Specimen</span>
-                </>
-              ) : (
-                <>
-                  <span>Next Specimen</span>
-                  <ArrowRight
-                    className="ui-arrow-nudge h-[17px] w-[17px] shrink-0"
-                    strokeWidth={1.85}
-                    aria-hidden="true"
-                  />
-                </>
-              )}
-            </button>
-          )}
+          <p className="mt-1 max-w-prose text-[13.5px] leading-relaxed text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[14px]">
+            {puzzle.labNote}
+          </p>
+          <p className="mt-1 font-mono-num text-[11px] text-[var(--cc-muted)]">
+            Source · {puzzle.source}
+          </p>
         </div>
       </div>
     </section>

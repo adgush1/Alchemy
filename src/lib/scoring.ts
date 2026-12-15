@@ -234,6 +234,143 @@ export function nudgeIngredient(
   return next;
 }
 
+/**
+ * Distributes an integer `targetSum` across `indices` proportionally to their current weights
+ * (or evenly if all current weights are zero) using the largest-remainder method so the
+ * resulting integers are non-negative and sum strictly to `targetSum`.
+ */
+function distributeProportionally(
+  values: number[],
+  indices: number[],
+  targetSum: number
+): Map<number, number> {
+  const result = new Map<number, number>();
+  if (indices.length === 0) return result;
+
+  const clampedSum = Math.max(0, Math.round(targetSum));
+  const totalWeight = indices.reduce((acc, idx) => acc + Math.max(0, values[idx] ?? 0), 0);
+
+  const exacts = indices.map((idx, pos) => {
+    const share =
+      totalWeight > 0
+        ? (Math.max(0, values[idx] ?? 0) / totalWeight) * clampedSum
+        : clampedSum / indices.length;
+    const floored = Math.floor(share);
+    return {
+      idx,
+      pos,
+      floored,
+      frac: share - floored,
+    };
+  });
+
+  let assigned = exacts.reduce((acc, item) => acc + item.floored, 0);
+  let remainder = clampedSum - assigned;
+
+  const byRemainder = [...exacts].sort((a, b) => {
+    if (b.frac !== a.frac) return b.frac - a.frac;
+    return a.pos - b.pos;
+  });
+
+  for (let i = 0; i < byRemainder.length && remainder > 0; i++) {
+    byRemainder[i].floored += 1;
+    remainder -= 1;
+    assigned += 1;
+  }
+
+  for (const item of exacts) {
+    result.set(item.idx, item.floored);
+  }
+  return result;
+}
+
+/**
+ * Sets a single unlocked ingredient to an exact integer percentage (`targetValue`),
+ * rebalancing other unlocked ingredients proportionally so the total remains strictly 100.
+ *
+ * When `preserveIndices` is supplied (e.g., rows the player already typed in this round),
+ * untouched unlocked layers absorb the change first before touching preserved layers,
+ * making sequential keyboard entry (e.g. 56 -> Tab -> 19 -> Tab -> 13) feel natural.
+ */
+export function setIngredientPercentage(
+  values: number[],
+  index: number,
+  targetValue: number,
+  locked?: boolean[],
+  preserveIndices?: ReadonlySet<number>
+): number[] {
+  const n = values.length;
+  if (index < 0 || index >= n || locked?.[index] || !Number.isFinite(targetValue)) {
+    return [...values];
+  }
+
+  const otherUnlocked: number[] = [];
+  let otherLockedSum = 0;
+  for (let i = 0; i < n; i++) {
+    if (i === index) continue;
+    if (locked?.[i]) {
+      otherLockedSum += values[i];
+    } else {
+      otherUnlocked.push(i);
+    }
+  }
+
+  if (otherUnlocked.length === 0) {
+    return [...values];
+  }
+
+  const maxAllowed = Math.max(0, 100 - otherLockedSum);
+  const clampedTarget = Math.max(0, Math.min(maxAllowed, Math.round(targetValue)));
+  if (clampedTarget === values[index]) {
+    return [...values];
+  }
+
+  const next = [...values];
+  next[index] = clampedTarget;
+
+  const remainingForOthers = maxAllowed - clampedTarget;
+
+  // Prefer rebalancing untouched unlocked layers first so prior typed inputs stay put when possible
+  const preferredPool = preserveIndices
+    ? otherUnlocked.filter((i) => !preserveIndices.has(i))
+    : [];
+  const preservedPool = preserveIndices
+    ? otherUnlocked.filter((i) => preserveIndices.has(i))
+    : [];
+
+  if (preferredPool.length > 0 && preservedPool.length > 0) {
+    const preservedSum = preservedPool.reduce((acc, i) => acc + next[i], 0);
+    if (preservedSum <= remainingForOthers) {
+      // Preserved layers fit untouched; distribute all leftover room among untouched layers
+      const dist = distributeProportionally(
+        values,
+        preferredPool,
+        remainingForOthers - preservedSum
+      );
+      for (const [idx, val] of dist) {
+        next[idx] = val;
+      }
+      return next;
+    }
+
+    // Overflow: drain untouched layers to 0 and proportionally scale down preserved layers
+    for (const idx of preferredPool) {
+      next[idx] = 0;
+    }
+    const dist = distributeProportionally(values, preservedPool, remainingForOthers);
+    for (const [idx, val] of dist) {
+      next[idx] = val;
+    }
+    return next;
+  }
+
+  const dist = distributeProportionally(values, otherUnlocked, remainingForOthers);
+  for (const [idx, val] of dist) {
+    next[idx] = val;
+  }
+  return next;
+}
+
 function getShareBar(score: number): string {
   const tone = getScoreTone(score);
   const fillChar =

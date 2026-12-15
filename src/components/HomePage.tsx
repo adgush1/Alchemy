@@ -1,15 +1,18 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Archive,
   ArrowRight,
+  BarChart3,
+  Clock,
   Eye,
   FileText,
   Flame,
   FlaskConical,
   HelpCircle,
 } from 'lucide-react';
-import { ROUNDS_PER_EDITION } from '../data/puzzles';
+import { getMsUntilNextDaily, ROUNDS_PER_EDITION } from '../data/puzzles';
 import { playTickSound } from '../lib/audio';
+import { getRankTier } from '../lib/scoring';
 import type { DailyProgress, PlayerStats } from '../types/game';
 
 export interface HomePageProps {
@@ -23,6 +26,17 @@ export interface HomePageProps {
   onStartPractice: () => void;
   onOpenHowToPlay: () => void;
   onOpenSummary: () => void;
+  onOpenStats?: () => void;
+}
+
+function formatCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds]
+    .map((v) => String(v).padStart(2, '0'))
+    .join(':');
 }
 
 function formatEditionDate(dateKey: string): string {
@@ -73,6 +87,7 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
   const [splits, setSplits] = useState<[number, number]>([50, 80]);
   const [draggingHandle, setDraggingHandle] = useState<0 | 1 | null>(null);
   const [hoveredHandle, setHoveredHandle] = useState<0 | 1 | null>(null);
+  const [hasDragged, setHasDragged] = useState<boolean>(false);
 
   const pcts: [number, number, number] = [
     splits[0],
@@ -82,6 +97,7 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
 
   const updateHandle = (handleIdx: 0 | 1, rawPct: number) => {
     const rounded = Math.round(rawPct);
+    setHasDragged(true);
     setSplits((prev) => {
       let next: [number, number];
       if (handleIdx === 0) {
@@ -430,6 +446,11 @@ function InteractiveLabAmpoule({ muted }: { muted: boolean }) {
           );
         })}
       </svg>
+      <p className="mt-1 font-mono-num text-[11px] text-[var(--cc-muted)]">
+        {hasDragged
+          ? 'Layers always balance to 100%'
+          : 'Try sliding the copper calipers above'}
+      </p>
     </div>
   );
 }
@@ -445,11 +466,28 @@ export function HomePage({
   onStartPractice,
   onOpenHowToPlay,
   onOpenSummary,
+  onOpenStats,
 }: HomePageProps) {
   const formattedDate = formatEditionDate(dateKey);
   const completedCount = Object.keys(dailyProgress.results).length;
   const isCompleted =
     dailyProgress.completed || completedCount >= ROUNDS_PER_EDITION;
+  const maxScore = ROUNDS_PER_EDITION * 100;
+  const completedRank = isCompleted
+    ? getRankTier(dailyProgress.totalScore, maxScore)
+    : null;
+  const [countdown, setCountdown] = useState(() =>
+    formatCountdown(getMsUntilNextDaily()),
+  );
+
+  useEffect(() => {
+    if (!isCompleted) return;
+    setCountdown(formatCountdown(getMsUntilNextDaily()));
+    const timer = window.setInterval(() => {
+      setCountdown(formatCountdown(getMsUntilNextDaily()));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isCompleted]);
 
   return (
     <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16">
@@ -518,8 +556,33 @@ export function HomePage({
           className="ui-hero-reveal mt-4 font-mono-num text-[12px] tracking-[0.015em] text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[13px]"
           style={{ '--hero-i': 2 } as React.CSSProperties}
         >
-          {ROUNDS_PER_EDITION} daily specimens. Drag to mix. Closer ratios score higher.
+          {ROUNDS_PER_EDITION} daily specimens. Drag, nudge, or type to mix. Closer ratios score higher.
         </p>
+
+        {/* Completed Daily Summary Stamp (score + rank + next edition countdown) */}
+        {isCompleted && completedRank && (
+          <div
+            className="ui-hero-reveal mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/88 px-4 py-1.5 text-xs shadow-xs backdrop-blur-md"
+            style={{ '--hero-i': 2.5 } as React.CSSProperties}
+          >
+            <span className="font-mono-num font-bold text-[var(--cc-ink)]">
+              {dailyProgress.totalScore}/{maxScore}
+            </span>
+            <span aria-hidden="true" className="text-[var(--cc-border-strong)]">
+              ·
+            </span>
+            <span className="font-semibold text-[var(--cc-copper-ink)]">
+              {completedRank}
+            </span>
+            <span aria-hidden="true" className="text-[var(--cc-border-strong)]">
+              ·
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono-num text-[var(--cc-ink-secondary)]">
+              <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Next in {countdown}</span>
+            </span>
+          </div>
+        )}
 
         {/* Spoiler-free engraved progress markers if mid-way through today */}
         {completedCount > 0 && !isCompleted && (
@@ -649,6 +712,24 @@ export function HomePage({
             />
             <span>Practice Lab</span>
           </button>
+
+          {onOpenStats && (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px bg-[var(--cc-border-strong)]/70" />
+              <button
+                type="button"
+                onClick={onOpenStats}
+                className="ui-press inline-flex min-h-[40px] items-center gap-1.5 rounded-[8px] px-2 underline-offset-4 hover:text-[var(--cc-ink)] hover:underline"
+              >
+                <BarChart3
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--cc-copper-ink)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Stats</span>
+              </button>
+            </>
+          )}
         </div>
       </section>
     </main>

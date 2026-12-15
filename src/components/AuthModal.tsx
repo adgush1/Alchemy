@@ -72,6 +72,7 @@ export function AuthModal({
       if (dialog.open) {
         dialog.close();
       }
+      setPassword('');
       document.body.style.overflow = '';
       previousFocusRef.current?.focus();
     }
@@ -88,7 +89,7 @@ export function AuthModal({
 
     const mountGoogleButton = () => {
       if (cancelled || !googleBtnRef.current || !window.google?.accounts?.id) return;
-      googleBtnRef.current.innerHTML = '';
+      googleBtnRef.current.replaceChildren();
       window.google.accounts.id.initialize({
         client_id: googleClientId,
         callback: async (resp) => {
@@ -137,6 +138,7 @@ export function AuthModal({
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
+    script.referrerPolicy = 'strict-origin-when-cross-origin';
     script.addEventListener('load', mountGoogleButton);
     document.head.appendChild(script);
 
@@ -224,7 +226,7 @@ export function AuthModal({
             <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[var(--cc-warn)]/40 bg-[var(--cc-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--cc-warn)]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>
-                Accounts are ready to activate once Neon Postgres is connected in Vercel Storage.
+                Accounts are currently unavailable. Your daily progress and streaks are still saved on this device.
               </span>
             </div>
           )}
@@ -235,6 +237,7 @@ export function AuthModal({
               type="button"
               onClick={() => {
                 setTab('login');
+                setPassword('');
                 setError(null);
               }}
               className={`ui-press min-h-[36px] rounded-full text-xs font-semibold ${
@@ -249,6 +252,7 @@ export function AuthModal({
               type="button"
               onClick={() => {
                 setTab('register');
+                setPassword('');
                 setError(null);
               }}
               className={`ui-press min-h-[36px] rounded-full text-xs font-semibold ${
@@ -291,7 +295,7 @@ export function AuthModal({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. alchemist_42"
-                className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] focus:outline-none"
+                className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-base text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] sm:text-sm"
               />
             </div>
 
@@ -310,7 +314,7 @@ export function AuthModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="How friends see you"
-                  className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] focus:outline-none"
+                  className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-base text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] sm:text-sm"
                 />
               </div>
             )}
@@ -327,11 +331,12 @@ export function AuthModal({
                 type="password"
                 autoComplete={tab === 'register' ? 'new-password' : 'current-password'}
                 required
-                minLength={6}
+                minLength={tab === 'register' ? 8 : 1}
+                maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={tab === 'register' ? 'At least 6 characters' : 'Your password'}
-                className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-sm text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] focus:outline-none"
+                placeholder={tab === 'register' ? 'At least 8 characters' : 'Your password'}
+                className="w-full rounded-[12px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3.5 py-2.5 text-base text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] sm:text-sm"
               />
             </div>
 
@@ -344,7 +349,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={!configured || submitting}
-              className="ui-press mt-1 inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-[var(--cc-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--cc-primary-ink)] shadow-sm hover:bg-[var(--cc-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="cc-key-primary mt-1 inline-flex min-h-[46px] w-full items-center justify-center rounded-[10px] px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting
                 ? 'Please wait…'

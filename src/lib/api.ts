@@ -8,12 +8,13 @@ import type {
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
-    credentials: 'include',
+    ...init,
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
+      'X-Concoct-Request': '1',
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
 
   const text = await res.text();

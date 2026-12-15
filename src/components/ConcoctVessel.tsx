@@ -14,7 +14,11 @@ import {
   type MaterialTextureId,
   type ResolvedIngredientVisual,
 } from '../lib/materialVisuals';
-import { nudgeIngredient, redistributeLayers } from '../lib/scoring';
+import {
+  nudgeIngredient,
+  redistributeLayers,
+  setIngredientPercentage,
+} from '../lib/scoring';
 import { playCaliperGrab, playTickSound } from '../lib/audio';
 
 export interface ConcoctVesselProps {
@@ -34,6 +38,7 @@ export interface ConcoctVesselProps {
   showDragCoach?: boolean;
   coachNudgePulse?: number;
   actionSlot?: React.ReactNode;
+  afterActionSlot?: React.ReactNode;
 }
 
 interface StageGeometry {
@@ -53,32 +58,32 @@ interface StageGeometry {
 
 const DESKTOP_GEO: StageGeometry = {
   viewBoxW: 900,
-  viewBoxH: 382,
-  singleVesselW: 192,
-  twinVesselW: 160,
-  liquidTop: 30,
-  liquidBottom: 334,
-  liquidHeight: 304,
-  singleVesselX: 354, // 354..546 dead-center (center 450 of 900)
-  leftVesselX: 256, // 256..416
-  rightVesselX: 484, // 484..644 (center 450 of 900)
-  caliperBaseOffset: 32, // 578, 612, 646
-  caliperStep: 34,
+  viewBoxH: 356,
+  singleVesselW: 188,
+  twinVesselW: 156,
+  liquidTop: 22,
+  liquidBottom: 312,
+  liquidHeight: 290,
+  singleVesselX: 356, // 356..544 dead-center (center 450 of 900)
+  leftVesselX: 258, // 258..414
+  rightVesselX: 486, // 486..642 (center 450 of 900)
+  caliperBaseOffset: 30, // 574, 606, 638
+  caliperStep: 32,
 };
 
 const MOBILE_GEO: StageGeometry = {
   viewBoxW: 360,
-  viewBoxH: 332,
-  singleVesselW: 168,
-  twinVesselW: 124,
-  liquidTop: 22,
-  liquidBottom: 298,
-  liquidHeight: 276,
-  singleVesselX: 84, // 84..252
-  leftVesselX: 44, // 44..168
-  rightVesselX: 192, // 192..316
-  caliperBaseOffset: 24, // 276, 302, 328 (inside 252..360)
-  caliperStep: 26,
+  viewBoxH: 264,
+  singleVesselW: 162,
+  twinVesselW: 118,
+  liquidTop: 18,
+  liquidBottom: 234,
+  liquidHeight: 216,
+  singleVesselX: 84, // 84..246
+  leftVesselX: 50, // 50..168 (leaves clean left margin for 100% tick label)
+  rightVesselX: 196, // 196..314
+  caliperBaseOffset: 24, // 270, 295, 320 (inside 246..360)
+  caliperStep: 25,
 };
 
 const MAJOR_TICKS = [0, 25, 50, 75, 100] as const;
@@ -603,6 +608,7 @@ const PigmentDot: React.FC<{
 
 function getDeltaStyle(diff: number): {
   label: string;
+  title: string;
   fg: string;
   bg: string;
   isExact: boolean;
@@ -610,6 +616,7 @@ function getDeltaStyle(diff: number): {
   if (diff === 0) {
     return {
       label: 'Spot on',
+      title: 'Exact match with true composition',
       fg: 'var(--cc-success)',
       bg: 'var(--cc-success-bg)',
       isExact: true,
@@ -618,10 +625,15 @@ function getDeltaStyle(diff: number): {
 
   const abs = Math.abs(diff);
   const label = diff > 0 ? `+${abs}%` : `−${abs}%`;
+  const title =
+    diff > 0
+      ? `Guessed ${abs}% higher than true composition`
+      : `Guessed ${abs}% lower than true composition`;
 
   if (abs <= 5) {
     return {
       label,
+      title,
       fg: 'var(--cc-success)',
       bg: 'var(--cc-success-bg)',
       isExact: false,
@@ -630,6 +642,7 @@ function getDeltaStyle(diff: number): {
   if (abs <= 12) {
     return {
       label,
+      title,
       fg: 'var(--cc-warn)',
       bg: 'var(--cc-warn-bg)',
       isExact: false,
@@ -637,6 +650,7 @@ function getDeltaStyle(diff: number): {
   }
   return {
     label,
+    title,
     fg: 'var(--cc-danger)',
     bg: 'var(--cc-danger-bg)',
     isExact: false,
@@ -779,6 +793,7 @@ const NudgeButton: React.FC<{
 }> = ({ direction, ingredientName, disabled, onNudge, sizeClass }) => {
   const holdTimeoutRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
+  const holdTicksRef = useRef<number>(0);
   const didHoldRef = useRef(false);
   const onNudgeRef = useRef(onNudge);
   onNudgeRef.current = onNudge;
@@ -792,6 +807,7 @@ const NudgeButton: React.FC<{
       window.clearInterval(holdIntervalRef.current);
       holdIntervalRef.current = null;
     }
+    holdTicksRef.current = 0;
   };
 
   useEffect(() => clearTimers, []);
@@ -799,8 +815,8 @@ const NudgeButton: React.FC<{
     if (disabled) clearTimers();
   }, [disabled]);
 
-  const delta = direction === 'up' ? 5 : -5;
   const fineDelta = direction === 'up' ? 1 : -1;
+  const coarseDelta = direction === 'up' ? 5 : -5;
 
   return (
     <button
@@ -808,13 +824,13 @@ const NudgeButton: React.FC<{
       disabled={disabled}
       aria-label={
         direction === 'up'
-          ? `Increase ${ingredientName} by 5%`
-          : `Decrease ${ingredientName} by 5%`
+          ? `Increase ${ingredientName} by 1%`
+          : `Decrease ${ingredientName} by 1%`
       }
       title={
         direction === 'up'
-          ? `Increase ${ingredientName} by 5% (hold to pour, Shift+click for +1%)`
-          : `Decrease ${ingredientName} by 5% (hold to pour, Shift+click for −1%)`
+          ? `Increase ${ingredientName} by 1% (hold to pour faster, Shift+click for +5%)`
+          : `Decrease ${ingredientName} by 1% (hold to pour faster, Shift+click for −5%)`
       }
       onPointerDown={(e) => {
         if (disabled || e.button !== 0) return;
@@ -822,11 +838,14 @@ const NudgeButton: React.FC<{
         clearTimers();
         holdTimeoutRef.current = window.setTimeout(() => {
           didHoldRef.current = true;
-          onNudgeRef.current(delta);
+          holdTicksRef.current = 1;
+          onNudgeRef.current(fineDelta);
           holdIntervalRef.current = window.setInterval(() => {
-            onNudgeRef.current(delta);
-          }, 140);
-        }, 340);
+            holdTicksRef.current += 1;
+            const step = holdTicksRef.current >= 5 ? coarseDelta : fineDelta;
+            onNudgeRef.current(step);
+          }, 115);
+        }, 300);
       }}
       onPointerUp={clearTimers}
       onPointerCancel={clearTimers}
@@ -837,7 +856,7 @@ const NudgeButton: React.FC<{
           didHoldRef.current = false;
           return;
         }
-        const step = e.shiftKey ? fineDelta : delta;
+        const step = e.shiftKey ? coarseDelta : fineDelta;
         onNudgeRef.current(step);
       }}
       className={`ui-press flex shrink-0 items-center justify-center rounded-[6px] border border-[var(--cc-border)] bg-[var(--cc-surface)] text-[var(--cc-ink)] transition-[background-color,border-color,color,opacity] duration-150 hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] disabled:cursor-not-allowed disabled:opacity-35 ${sizeClass}`}
@@ -848,6 +867,150 @@ const NudgeButton: React.FC<{
         <Minus size={12} strokeWidth={2} aria-hidden="true" />
       )}
     </button>
+  );
+};
+
+const PercentInput: React.FC<{
+  value: number;
+  maxAllowed: number;
+  ingredientName: string;
+  disabled: boolean;
+  highlighted: boolean;
+  compact?: boolean;
+  onBeginEdit: () => void;
+  onPreviewValue: (val: number) => void;
+  onCommitEdit: (val: number) => void;
+  onCancelEdit: () => void;
+  onNudge: (step: number) => void;
+}> = ({
+  value,
+  maxAllowed,
+  ingredientName,
+  disabled,
+  highlighted,
+  compact = false,
+  onBeginEdit,
+  onPreviewValue,
+  onCommitEdit,
+  onCancelEdit,
+  onNudge,
+}) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState<string>(String(value));
+  const justFocusedRef = useRef(false);
+  const escapedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setDraft(String(value));
+    }
+  }, [value, isEditing]);
+
+  return (
+    <label
+      className={`inline-flex items-center justify-center rounded-[6px] border transition-[border-color,background-color,box-shadow] duration-150 ${
+        disabled
+          ? 'cursor-not-allowed border-transparent bg-transparent opacity-70'
+          : 'cursor-text border-[var(--cc-border)]/75 bg-[var(--cc-surface)] focus-within:border-[var(--cc-copper)] focus-within:ring-2 focus-within:ring-[var(--cc-copper)]/25 [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--cc-border-strong)]'
+      } ${compact ? 'h-6 px-1' : 'h-7 min-[360px]:h-8 px-1.5'}`}
+      title={
+        disabled
+          ? `Unlock ${ingredientName} to edit percentage`
+          : `Type ${ingredientName} percentage (0–${maxAllowed}%)`
+      }
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        aria-label={`${ingredientName} percentage`}
+        aria-valuemin={0}
+        aria-valuemax={maxAllowed}
+        aria-valuenow={value}
+        value={isEditing ? draft : String(value)}
+        onFocus={(e) => {
+          if (disabled) return;
+          escapedRef.current = false;
+          justFocusedRef.current = true;
+          setIsEditing(true);
+          setDraft(String(value));
+          onBeginEdit();
+          e.currentTarget.select();
+        }}
+        onMouseUp={(e) => {
+          if (justFocusedRef.current) {
+            e.preventDefault();
+            justFocusedRef.current = false;
+          }
+        }}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+          if (digits === '') {
+            setDraft('');
+            return;
+          }
+          const rawNum = Number.parseInt(digits, 10);
+          const clamped = clamp(rawNum, 0, maxAllowed);
+          setDraft(rawNum > maxAllowed ? String(clamped) : digits);
+          onPreviewValue(clamped);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const step = (e.shiftKey ? 5 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+            onNudge(step);
+            const nextVal = clamp(value + step, 0, maxAllowed);
+            setDraft(String(nextVal));
+            onBeginEdit();
+            return;
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+            return;
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            escapedRef.current = true;
+            setIsEditing(false);
+            onCancelEdit();
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={() => {
+          setIsEditing(false);
+          if (escapedRef.current) {
+            escapedRef.current = false;
+            return;
+          }
+          if (draft.trim() === '') {
+            onCancelEdit();
+            return;
+          }
+          const parsed = clamp(Number.parseInt(draft, 10) || 0, 0, maxAllowed);
+          onCommitEdit(parsed);
+        }}
+        className={`font-mono-num bg-transparent text-right font-semibold outline-none focus-visible:outline-none disabled:cursor-not-allowed ${
+          compact
+            ? 'w-[1.85rem] text-[12px] leading-none'
+            : 'w-[2.15rem] text-[16px] leading-none sm:text-[13.5px]'
+        }`}
+        style={{
+          color: highlighted ? 'var(--cc-copper-ink)' : 'var(--cc-ink)',
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className={`font-mono-num select-none font-medium text-[var(--cc-muted)] ${
+          compact ? 'ml-0.5 text-[10.5px]' : 'ml-0.5 text-[11.5px]'
+        }`}
+      >
+        %
+      </span>
+    </label>
   );
 };
 
@@ -868,6 +1031,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   showDragCoach = false,
   coachNudgePulse = 0,
   actionSlot,
+  afterActionSlot,
 }) => {
   const rawId = useId();
   const uid = useMemo(() => rawId.replace(/:/g, ''), [rawId]);
@@ -1212,6 +1376,115 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     session.latestGuess = next;
   };
 
+  const typedIndicesRef = useRef<Set<number>>(new Set());
+  const editSessionRef = useRef<{
+    index: number;
+    startGuess: number[];
+    preserve: Set<number>;
+  } | null>(null);
+
+  const ingredientKey = useMemo(
+    () => ingredients.map((ing) => ing.id).join('|'),
+    [ingredients],
+  );
+
+  useEffect(() => {
+    typedIndicesRef.current.clear();
+    editSessionRef.current = null;
+  }, [ingredientKey, revealed]);
+
+  const getMaxAllowedForLayer = (index: number): number => {
+    const locks = latestLockedRef.current;
+    const vals = latestGuessRef.current;
+    let otherLockedSum = 0;
+    let otherUnlockedCount = 0;
+    for (let i = 0; i < ingredients.length; i += 1) {
+      if (i === index) continue;
+      if (locks[i]) {
+        otherLockedSum += vals[i] ?? 0;
+      } else {
+        otherUnlockedCount += 1;
+      }
+    }
+    if (otherUnlockedCount === 0) return vals[index] ?? 0;
+    return Math.max(0, 100 - otherLockedSum);
+  };
+
+  const triggerLayerWave = (index: number, delta: number) => {
+    if (!prefersReducedMotion && ingredients.length > 1 && delta !== 0) {
+      const adjacentDivider =
+        index < ingredients.length - 1 ? index : index - 1;
+      const physics = wavePhysicsRef.current;
+      physics.divider = adjacentDivider;
+      physics.dragging = false;
+      physics.amplitude = Math.max(physics.amplitude, 2.2);
+      physics.velocity = delta > 0 ? 2.0 : -2.0;
+      ensureWaveLoop();
+    }
+  };
+
+  const handleBeginTypedEdit = (index: number) => {
+    const preserve = new Set(typedIndicesRef.current);
+    preserve.delete(index);
+    editSessionRef.current = {
+      index,
+      startGuess: [...latestGuessRef.current],
+      preserve,
+    };
+  };
+
+  const handlePreviewTypedValue = (index: number, targetPct: number) => {
+    if (revealed || latestLockedRef.current[index]) return;
+    const session =
+      editSessionRef.current && editSessionRef.current.index === index
+        ? editSessionRef.current
+        : {
+            index,
+            startGuess: [...latestGuessRef.current],
+            preserve: new Set(
+              [...typedIndicesRef.current].filter((idx) => idx !== index),
+            ),
+          };
+    editSessionRef.current = session;
+
+    const prev = latestGuessRef.current;
+    const next = setIngredientPercentage(
+      session.startGuess,
+      index,
+      targetPct,
+      latestLockedRef.current,
+      session.preserve,
+    );
+    if (arraysEqual(next, prev)) return;
+    const delta = (next[index] ?? 0) - (prev[index] ?? 0);
+    latestGuessRef.current = next;
+    onFirstInteract?.();
+    onChangeGuess(next);
+    playTickSound(muted, next[index] ?? 50);
+    triggerLayerWave(index, delta);
+  };
+
+  const handleCommitTypedEdit = (index: number, finalPct: number) => {
+    if (!revealed && !latestLockedRef.current[index]) {
+      handlePreviewTypedValue(index, finalPct);
+      typedIndicesRef.current.add(index);
+    }
+    if (editSessionRef.current?.index === index) {
+      editSessionRef.current = null;
+    }
+  };
+
+  const handleCancelTypedEdit = (index: number) => {
+    const session = editSessionRef.current;
+    if (session && session.index === index) {
+      if (!arraysEqual(session.startGuess, latestGuessRef.current)) {
+        latestGuessRef.current = session.startGuess;
+        onChangeGuess(session.startGuess);
+      }
+      editSessionRef.current = null;
+    }
+  };
+
   const finishPointerDrag = (dividerIdx: number) => {
     const session = dragSessionRef.current;
     if (!session || session.divider !== dividerIdx) return;
@@ -1219,6 +1492,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     dragSessionRef.current = null;
     setDraggingDivider(null);
     wavePhysicsRef.current.dragging = false;
+    typedIndicesRef.current.clear();
   };
 
   const handleNudge = (index: number, delta: number) => {
@@ -1231,17 +1505,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     onFirstInteract?.();
     onChangeGuess(next);
     playTickSound(muted, next[index] ?? 50);
-
-    if (!prefersReducedMotion && ingredients.length > 1) {
-      const adjacentDivider =
-        index < ingredients.length - 1 ? index : index - 1;
-      const physics = wavePhysicsRef.current;
-      physics.divider = adjacentDivider;
-      physics.dragging = false;
-      physics.amplitude = Math.max(physics.amplitude, 2.2);
-      physics.velocity = delta > 0 ? 2.0 : -2.0;
-      ensureWaveLoop();
-    }
+    triggerLayerWave(index, delta);
   };
 
   const canNudge = (index: number, delta: number): boolean => {
@@ -1479,9 +1743,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     () =>
       computeSpacedCenters(
         yourLayers.map((l) => l.midY),
-        80,
-        40,
-        326,
+        74,
+        36,
+        304,
       ),
     [yourLayers],
   );
@@ -1489,7 +1753,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
   const rightCalloutYs = useMemo(
     () =>
       revealed && actual
-        ? computeSpacedCenters(finalTrueMidYs, 76, 40, 326)
+        ? computeSpacedCenters(finalTrueMidYs, 74, 36, 304)
         : [],
     [revealed, actual, finalTrueMidYs],
   );
@@ -1505,10 +1769,12 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
     <div className="relative mx-auto w-full max-w-[920px]">
       <MaterialPatternDefs uid={uid} visuals={visuals} />
 
-      {/* Centered floating SVG + overlay stage (no outer card or drafting mat box) */}
+      {/* Centered floating SVG + overlay stage (viewport-aware so jar + primary CTA always fit without scrolling) */}
       <div
         className={`relative mx-auto w-full select-none ${
-          isDesktop ? 'aspect-[900/382]' : 'aspect-[360/332] max-w-[380px]'
+          isDesktop
+            ? 'aspect-[900/356] max-w-[min(900px,max(640px,calc((100dvh-250px)*2.52)))]'
+            : 'aspect-[360/264] min-w-[240px] max-w-[min(350px,calc((100dvh-235px)*1.36))]'
         }`}
       >
         <svg
@@ -1790,15 +2056,16 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       strokeWidth="1.25"
                     />
                     <text
-                      x={yourVesselX - 14}
+                      x={yourVesselX - 13}
                       y={y + 3.2}
                       textAnchor="end"
                       className="font-mono-num"
-                      fontSize="9.5"
+                      fontSize="9"
                       fontWeight="500"
                       fill="var(--cc-muted)"
                       stroke="var(--cc-canvas)"
-                      strokeWidth="4.5"
+                      strokeWidth="2.8"
+                      strokeLinejoin="round"
                       paintOrder="stroke"
                     >
                       {tick}%
@@ -2124,9 +2391,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
             {/* Vessel Caption (only shown in twin-vessel reveal mode) */}
             <text
               x={yourVesselX + yourVesselW / 2}
-              y={geo.liquidBottom + 26}
+              y={geo.liquidBottom + (isDesktop ? 22 : 20)}
               textAnchor="middle"
-              fontSize="12"
+              fontSize={isDesktop ? '12' : '11.5'}
               fontWeight="600"
               fill="var(--cc-ink-secondary)"
               style={{
@@ -2392,9 +2659,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
               <text
                 x={geo.rightVesselX + geo.twinVesselW / 2}
-                y={geo.liquidBottom + 26}
+                y={geo.liquidBottom + (isDesktop ? 22 : 20)}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize={isDesktop ? '12' : '11.5'}
                 fontWeight="600"
                 fill="var(--cc-primary)"
               >
@@ -2546,16 +2813,21 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                           onNudge={(step) => handleNudge(i, step)}
                           sizeClass="h-6 w-6"
                         />
-                        <span
-                          className="font-mono-num min-w-[2.25rem] text-center text-[12px] font-semibold transition-[color] duration-150"
-                          style={{
-                            color: isTouchedByDivider
-                              ? 'var(--cc-copper-ink)'
-                              : 'var(--cc-ink)',
-                          }}
-                        >
-                          {currentPct}%
-                        </span>
+                        <PercentInput
+                          value={currentPct}
+                          maxAllowed={getMaxAllowedForLayer(i)}
+                          ingredientName={ing.name}
+                          disabled={isLocked}
+                          highlighted={isTouchedByDivider}
+                          compact
+                          onBeginEdit={() => handleBeginTypedEdit(i)}
+                          onPreviewValue={(val) =>
+                            handlePreviewTypedValue(i, val)
+                          }
+                          onCommitEdit={(val) => handleCommitTypedEdit(i, val)}
+                          onCancelEdit={() => handleCancelTypedEdit(i)}
+                          onNudge={(step) => handleNudge(i, step)}
+                        />
                         <NudgeButton
                           direction="up"
                           ingredientName={ing.name}
@@ -2629,58 +2901,64 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       style={{ backgroundColor: deltaInfo.fg }}
                     />
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 pl-1.5 text-[11.5px] leading-tight">
-                    <div className="flex items-center gap-1">
-                      <span
-                        className="font-mono-num font-medium"
-                        style={{ color: 'var(--cc-ink-secondary)' }}
-                      >
-                        <span
-                          className="font-sans text-[10px] font-normal"
-                          style={{ color: 'var(--cc-ink-secondary)' }}
-                        >
-                          Your{' '}
-                        </span>
-                        {currentPct}%
-                      </span>
-                      <ArrowRight
-                        size={11}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                        style={{ color: 'var(--cc-ink-secondary)' }}
+                  <div className="flex flex-col gap-1 pl-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <PigmentDot
+                        visual={visuals[i]}
+                        index={i}
+                        uid={uid}
+                        size={12}
                       />
                       <span
-                        className="font-mono-num font-semibold"
+                        title={ing.name}
+                        className="truncate text-[11px] font-semibold leading-tight"
                         style={{ color: 'var(--cc-ink)' }}
                       >
-                        <span
-                          className="font-sans text-[10px] font-normal"
-                          style={{ color: 'var(--cc-ink-secondary)' }}
-                        >
-                          True{' '}
-                        </span>
-                        {actualPct ?? '—'}%
+                        {ing.name}
                       </span>
                     </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11.5px] leading-tight">
+                      <div className="flex items-center gap-1">
+                        <span
+                          className="font-mono-num font-medium"
+                          style={{ color: 'var(--cc-ink-secondary)' }}
+                        >
+                          {currentPct}%
+                        </span>
+                        <ArrowRight
+                          size={11}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          style={{ color: 'var(--cc-ink-secondary)' }}
+                        />
+                        <span
+                          className="font-mono-num font-semibold"
+                          style={{ color: 'var(--cc-ink)' }}
+                        >
+                          {actualPct ?? '—'}%
+                        </span>
+                      </div>
 
-                    {deltaInfo && (
-                      <span
-                        className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
-                        style={{
-                          backgroundColor: deltaInfo.bg,
-                          color: deltaInfo.fg,
-                        }}
-                      >
-                        {deltaInfo.isExact && (
-                          <Check
-                            size={11}
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                        )}
-                        {deltaInfo.label}
-                      </span>
-                    )}
+                      {deltaInfo && (
+                        <span
+                          title={deltaInfo.title}
+                          className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            backgroundColor: deltaInfo.bg,
+                            color: deltaInfo.fg,
+                          }}
+                        >
+                          {deltaInfo.isExact && (
+                            <Check
+                              size={11}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {deltaInfo.label}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -2884,10 +3162,21 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         )}
       </div>
 
-      {/* Primary Action Slot directly beneath the cylinder (especially reachable on mobile) */}
-      {!revealed && actionSlot && (
-        <div className="relative z-20 -mt-3 flex w-full flex-col items-center gap-1.5 sm:-mt-4">
+      {/* Persistent Primary Action Dock directly beneath the jar (Pour & Reveal AND Next Specimen / Lab Report) */}
+      {actionSlot && (
+        <div
+          className={`relative z-20 flex w-full flex-col items-center gap-1.5 ${
+            revealed ? 'mt-1.5 sm:mt-2' : '-mt-3 sm:-mt-3.5'
+          }`}
+        >
           {actionSlot}
+        </div>
+      )}
+
+      {/* Post-action editorial content (e.g. RevealCard Lab Note) placed cleanly before mobile breakdown */}
+      {afterActionSlot && (
+        <div className="mt-2.5 flex w-full flex-col items-center">
+          {afterActionSlot}
         </div>
       )}
 
@@ -2896,7 +3185,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
         <div
           role="list"
           aria-label="Formula ingredients"
-          className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+          className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
         >
           {ingredients.map((ing, i) => {
             const currentPct = guess[i] ?? 0;
@@ -2936,7 +3225,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       ? 'var(--cc-copper)'
                       : 'var(--cc-border)',
                 }}
-                className="flex flex-col gap-1.5 rounded-[13px] border bg-[var(--cc-surface)]/88 px-3 py-2 backdrop-blur-md transition-[border-color,background-color] duration-150"
+                className="flex flex-col gap-1 rounded-[12px] border bg-[var(--cc-surface)]/88 px-2.5 py-1.5 backdrop-blur-md transition-[border-color,background-color] duration-150"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -2944,10 +3233,10 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                       visual={visuals[i]}
                       index={i}
                       uid={uid}
-                      size={16}
+                      size={15}
                     />
                     <span
-                      className="text-[13px] font-semibold leading-snug"
+                      className="truncate text-[13px] font-semibold leading-snug"
                       style={{ color: 'var(--cc-ink)' }}
                     >
                       {ing.name}
@@ -3026,6 +3315,7 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
 
                       {deltaInfo && (
                         <span
+                          title={deltaInfo.title}
                           className="ui-badge-pop font-mono-num inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold"
                           style={{
                             backgroundColor: deltaInfo.bg,
@@ -3047,9 +3337,9 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                 </div>
 
                 {!revealed ? (
-                  <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
                     <p
-                      className="min-w-0 flex-1 text-[11px] leading-snug"
+                      className="min-w-0 flex-1 truncate text-[11px] leading-snug"
                       style={{ color: 'var(--cc-ink-secondary)' }}
                     >
                       {ing.descriptor}
@@ -3063,16 +3353,20 @@ export const ConcoctVessel: React.FC<ConcoctVesselProps> = ({
                         onNudge={(step) => handleNudge(i, step)}
                         sizeClass="h-7 w-7 min-[360px]:h-8 min-[360px]:w-8"
                       />
-                      <span
-                        className="font-mono-num min-w-[2.4rem] text-center text-[13px] font-semibold transition-[color] duration-150"
-                        style={{
-                          color: isTouchedByDivider
-                            ? 'var(--cc-copper-ink)'
-                            : 'var(--cc-ink)',
-                        }}
-                      >
-                        {currentPct}%
-                      </span>
+                      <PercentInput
+                        value={currentPct}
+                        maxAllowed={getMaxAllowedForLayer(i)}
+                        ingredientName={ing.name}
+                        disabled={isLocked}
+                        highlighted={isTouchedByDivider}
+                        onBeginEdit={() => handleBeginTypedEdit(i)}
+                        onPreviewValue={(val) =>
+                          handlePreviewTypedValue(i, val)
+                        }
+                        onCommitEdit={(val) => handleCommitTypedEdit(i, val)}
+                        onCancelEdit={() => handleCancelTypedEdit(i)}
+                        onNudge={(step) => handleNudge(i, step)}
+                      />
                       <NudgeButton
                         direction="up"
                         ingredientName={ing.name}

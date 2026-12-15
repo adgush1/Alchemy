@@ -425,7 +425,7 @@ export function FriendsModal({
                   <button
                     type="button"
                     onClick={() => setTab('friends')}
-                    className="ui-press mt-3 inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cc-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
+                    className="cc-key-primary mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] px-4 py-1.5 text-xs font-semibold"
                   >
                     <UserPlus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>Invite Friends</span>
@@ -501,7 +501,7 @@ export function FriendsModal({
                     value={addInput}
                     onChange={(e) => setAddInput(e.target.value)}
                     placeholder="@username"
-                    className="min-w-0 flex-1 rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 text-sm text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 text-base text-[var(--cc-ink)] placeholder:text-[var(--cc-muted)] focus:border-[var(--cc-primary)] sm:text-sm"
                   />
                   <button
                     type="submit"
@@ -614,9 +614,10 @@ export function FriendsModal({
                   id="settings-display-name"
                   type="text"
                   required
+                  maxLength={32}
                   value={editDisplayName}
                   onChange={(e) => setEditDisplayName(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 text-sm text-[var(--cc-ink)] focus:border-[var(--cc-primary)] focus:outline-none"
+                  className="w-full rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 text-base text-[var(--cc-ink)] focus:border-[var(--cc-primary)] sm:text-sm"
                 />
               </div>
 
@@ -631,9 +632,11 @@ export function FriendsModal({
                   id="settings-username"
                   type="text"
                   required
+                  minLength={3}
+                  maxLength={20}
                   value={editUsername}
                   onChange={(e) => setEditUsername(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 font-mono-num text-sm text-[var(--cc-ink)] focus:border-[var(--cc-primary)] focus:outline-none"
+                  className="w-full rounded-[10px] border border-[var(--cc-border-strong)] bg-[var(--cc-surface-raised)] px-3 py-2 font-mono-num text-base text-[var(--cc-ink)] focus:border-[var(--cc-primary)] sm:text-sm"
                 />
               </div>
 
@@ -665,7 +668,7 @@ export function FriendsModal({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="ui-press inline-flex min-h-[40px] items-center justify-center rounded-full bg-[var(--cc-primary)] px-5 py-2 text-xs font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)] disabled:opacity-50"
+                  className="cc-key-primary inline-flex min-h-[42px] items-center justify-center rounded-[10px] px-5 py-2 text-xs font-semibold disabled:opacity-50"
                 >
                   {savingProfile ? 'Saving…' : 'Save Changes'}
                 </button>

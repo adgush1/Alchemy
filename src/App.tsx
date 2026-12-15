@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronsUpDown, FlaskConical, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronsUpDown,
+  FileText,
+  FlaskConical,
+  RotateCcw,
+  Shuffle,
+  X,
+} from 'lucide-react';
 import {
   CATEGORY_META,
   getDailyEdition,
@@ -12,6 +21,7 @@ import {
 import {
   calculatePurityScore,
   createInitialGuess,
+  getScoreTone,
 } from './lib/scoring';
 import {
   loadArchiveProgress,
@@ -83,14 +93,41 @@ function sumResultsScore(results: Record<number, RoundResult>): number {
   return Object.values(results).reduce((acc, item) => acc + item.score, 0);
 }
 
-function pickNextPracticeIndex(length: number, currentIndex: number): number {
-  if (length <= 1) return 0;
-  let next = Math.floor(Math.random() * length);
-  if (next === currentIndex) {
-    next = (currentIndex + 1) % length;
+function buildShuffledIndices(length: number, avoidFirst?: number): number[] {
+  const arr = Array.from({ length }, (_, idx) => idx);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  return next;
+  if (length > 1 && avoidFirst !== undefined && arr[0] === avoidFirst) {
+    const swapIdx = 1 + Math.floor(Math.random() * (length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
 }
+
+const TONE_PILL_STYLE = {
+  master: {
+    fg: 'var(--cc-success)',
+    bg: 'var(--cc-success-bg)',
+    label: 'Master Pour',
+  },
+  close: {
+    fg: 'var(--cc-primary)',
+    bg: 'color-mix(in oklch, var(--cc-primary) 13%, transparent)',
+    label: 'Sharp Eye',
+  },
+  warm: {
+    fg: 'var(--cc-warn)',
+    bg: 'var(--cc-warn-bg)',
+    label: 'Close Mix',
+  },
+  off: {
+    fg: 'var(--cc-danger)',
+    bg: 'var(--cc-danger-bg)',
+    label: 'Off Balance',
+  },
+} as const;
 
 export function App() {
   const [todayDateKey, setTodayDateKey] = useState<string>(() => getLocalDateKey());
@@ -117,13 +154,17 @@ export function App() {
     return loadArchiveProgress(1, initialPuzzles);
   });
 
-  // Practice mode state
+  // Practice mode state (non-repeating shuffled deck + session average)
   const [practiceCategory, setPracticeCategory] = useState<PuzzleCategory | 'all'>('all');
   const practicePool = useMemo(
     () => getPracticePuzzles(practiceCategory),
     [practiceCategory]
   );
-  const [practiceIndex, setPracticeIndex] = useState<number>(0);
+  const practiceDeckRef = useRef<number[]>(buildShuffledIndices(practicePool.length));
+  const practiceCursorRef = useRef<number>(0);
+  const [practiceIndex, setPracticeIndex] = useState<number>(
+    () => practiceDeckRef.current[0] ?? 0
+  );
   const practicePuzzle = practicePool[practiceIndex] ?? practicePool[0];
   const [practiceGuess, setPracticeGuess] = useState<number[]>(() =>
     createInitialGuess(practicePuzzle?.ingredients.length ?? 3)
@@ -133,6 +174,8 @@ export function App() {
   );
   const [practiceResult, setPracticeResult] = useState<RoundResult | null>(null);
   const [practiceCount, setPracticeCount] = useState<number>(1);
+  const [practiceSessionTotal, setPracticeSessionTotal] = useState<number>(0);
+  const [practiceSessionDone, setPracticeSessionDone] = useState<number>(0);
 
   // UI & Modal state
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -179,8 +222,9 @@ export function App() {
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams(window.location.search);
-    const inviteCode = params.get('invite')?.trim() || null;
-    if (inviteCode) {
+    const rawInvite = params.get('invite')?.trim() || null;
+    const inviteCode = rawInvite && /^[A-Za-z0-9_-]{8,32}$/.test(rawInvite) ? rawInvite : null;
+    if (rawInvite) {
       params.delete('invite');
       const nextSearch = params.toString();
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
@@ -202,15 +246,10 @@ export function App() {
           // Ignore transient error
         }
         if (inviteCode) {
-          try {
-            const accepted = await acceptInviteLink(inviteCode);
-            if (active) {
-              announce(`You and @${accepted.friend.username} are now friends!`);
-              setFriendsInitialTab('friends');
-              setFriendsModalOpen(true);
-            }
-          } catch {
-            // Invalid or self invite link
+          const inviter = await lookupInvite(inviteCode);
+          if (active && inviter && inviter.username !== authState.user.username) {
+            setPendingInviteCode(inviteCode);
+            setPendingInviter(inviter);
           }
         }
       } else if (inviteCode && authState.configured) {
@@ -256,6 +295,26 @@ export function App() {
     });
   }, [user, daily.dateKey, daily.editionNumber, dailyProgress, stats.currentStreak, stats.maxStreak]);
 
+  const handleConfirmPendingInvite = useCallback(async () => {
+    if (!pendingInviteCode) return;
+    const code = pendingInviteCode;
+    setPendingInviteCode(null);
+    setPendingInviter(null);
+    try {
+      const accepted = await acceptInviteLink(code);
+      announce(`You and @${accepted.friend.username} are now friends!`);
+      setFriendsInitialTab('friends');
+      setFriendsModalOpen(true);
+    } catch {
+      announce('Could not accept invite link.');
+    }
+  }, [pendingInviteCode, announce]);
+
+  const handleDismissPendingInvite = useCallback(() => {
+    setPendingInviteCode(null);
+    setPendingInviter(null);
+  }, []);
+
   const handleAuthenticated = useCallback(
     async (loggedInUser: AuthUser) => {
       setUser(loggedInUser);
@@ -282,10 +341,16 @@ export function App() {
     [pendingInviteCode, announce],
   );
 
-  // Sync theme attribute & persistence
+  // Sync theme attribute, mobile browser theme-color, & persistence
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     saveTheme(theme);
+    const metaTheme = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    );
+    if (metaTheme) {
+      metaTheme.content = theme === 'dark' ? '#151922' : '#f5f1e8';
+    }
   }, [theme]);
 
   // Unlock Web Audio on first user gesture and keep global mute synced
@@ -469,6 +534,40 @@ export function App() {
     [isRevealed, muted, currentLocked, mode, activeProgress, commitProgress]
   );
 
+  const handleResetMix = useCallback(() => {
+    if (isRevealed || !activePuzzle) return;
+    playButtonClick(muted, 'soft');
+    const even = createInitialGuess(activePuzzle.ingredients.length);
+    const unlocked = activePuzzle.ingredients.map(() => false);
+    setArmedDefaultPour(false);
+    if (mode === 'practice') {
+      setPracticeGuess(even);
+      setPracticeLocked(unlocked);
+      announce('Reset mix to even split.');
+      return;
+    }
+    const round = activeProgress.currentRound;
+    commitProgress({
+      ...activeProgress,
+      draftGuesses: {
+        ...activeProgress.draftGuesses,
+        [round]: even,
+      },
+      lockedLayers: {
+        ...activeProgress.lockedLayers,
+        [round]: unlocked,
+      },
+    });
+    announce('Reset mix to even split.');
+  }, [isRevealed, activePuzzle, muted, mode, activeProgress, commitProgress, announce]);
+
+  const isMixModified = useMemo(() => {
+    if (!activePuzzle || isRevealed) return false;
+    if (currentLocked.some(Boolean)) return true;
+    const even = createInitialGuess(activePuzzle.ingredients.length);
+    return currentGuess.some((val, idx) => val !== even[idx]);
+  }, [activePuzzle, isRevealed, currentLocked, currentGuess]);
+
   const handleDismissCoach = useCallback(() => {
     playButtonClick(muted, 'soft');
     setOnboardingDone(true);
@@ -486,7 +585,7 @@ export function App() {
       setArmedDefaultPour(true);
       setCoachNudgePulse((n) => n + 1);
       announce(
-        'Move a copper handle or tap plus and minus first to set your guess, or tap Pour and Reveal again to submit an equal split.'
+        'Move a copper handle, tap minus or plus, or type a percentage first to set your guess, or tap Pour and Reveal again to submit an equal split.'
       );
       return;
     }
@@ -516,6 +615,8 @@ export function App() {
 
     if (mode === 'practice') {
       setPracticeResult(result);
+      setPracticeSessionTotal((sum) => sum + score);
+      setPracticeSessionDone((cnt) => cnt + 1);
       return;
     }
 
@@ -585,7 +686,14 @@ export function App() {
     setActiveDivider(null);
     setArmedDefaultPour(false);
     if (mode === 'practice') {
-      const nextIdx = pickNextPracticeIndex(practicePool.length, practiceIndex);
+      const poolLen = practicePool.length;
+      let nextCursor = practiceCursorRef.current + 1;
+      if (nextCursor >= practiceDeckRef.current.length || practiceDeckRef.current.length !== poolLen) {
+        practiceDeckRef.current = buildShuffledIndices(poolLen, practiceIndex);
+        nextCursor = 0;
+      }
+      practiceCursorRef.current = nextCursor;
+      const nextIdx = practiceDeckRef.current[nextCursor] ?? 0;
       resetPracticeTo(practiceCategory, nextIdx, true);
       return;
     }
@@ -642,10 +750,16 @@ export function App() {
   };
 
   const launchPractice = (category: PuzzleCategory | 'all') => {
+    const pool = getPracticePuzzles(category);
+    practiceDeckRef.current = buildShuffledIndices(pool.length);
+    practiceCursorRef.current = 0;
+    const firstIdx = practiceDeckRef.current[0] ?? 0;
     setMode('practice');
     setScreen('play');
-    resetPracticeTo(category, 0, false);
+    resetPracticeTo(category, firstIdx, false);
     setPracticeCount(1);
+    setPracticeSessionTotal(0);
+    setPracticeSessionDone(0);
   };
 
   const handleLaunchPractice = (category: PuzzleCategory | 'all') => {
@@ -658,8 +772,26 @@ export function App() {
   const handleChangePracticeCategory = (category: PuzzleCategory | 'all') => {
     const pitchStep = Math.max(0, PRACTICE_CATEGORY_ORDER.indexOf(category));
     playTabSelect(muted, pitchStep);
-    resetPracticeTo(category, 0, false);
+    const pool = getPracticePuzzles(category);
+    practiceDeckRef.current = buildShuffledIndices(pool.length);
+    practiceCursorRef.current = 0;
+    const firstIdx = practiceDeckRef.current[0] ?? 0;
+    resetPracticeTo(category, firstIdx, false);
   };
+
+  const handleReturnToDaily = () => {
+    playButtonClick(muted, 'primary');
+    setMode('daily');
+    setScreen('play');
+    setHoveredIndex(null);
+    setActiveDivider(null);
+    setArmedDefaultPour(false);
+  };
+
+  const practiceAvgScore =
+    practiceSessionDone > 0
+      ? Math.round(practiceSessionTotal / practiceSessionDone)
+      : null;
 
   const handleGoHome = () => {
     playButtonClick(muted, 'soft');
@@ -746,6 +878,10 @@ export function App() {
             playModalSound(true, muted);
             setHowToPlayOpen(true);
           }}
+          onOpenStats={() => {
+            playModalSound(true, muted);
+            setStatsOpen(true);
+          }}
           onOpenSettings={() => {
             playModalSound(true, muted);
             setSettingsOpen(true);
@@ -753,6 +889,38 @@ export function App() {
           onToggleMute={handleToggleMute}
           onToggleTheme={handleToggleTheme}
         />
+
+        {user && pendingInviteCode && pendingInviter && (
+          <div
+            role="region"
+            aria-label="Friend invite confirmation"
+            className="mx-auto mt-3 flex w-[calc(100%-24px)] max-w-xl flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--cc-primary)]/40 bg-[var(--cc-surface)] px-4 py-3 text-xs text-[var(--cc-ink)] shadow-sm"
+          >
+            <p className="min-w-0 flex-1">
+              <strong>{pendingInviter.displayName}</strong>{' '}
+              <span className="font-mono-num text-[var(--cc-ink-secondary)]">
+                (@{pendingInviter.username})
+              </span>{' '}
+              invited you to be friends.
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleConfirmPendingInvite()}
+                className="ui-press rounded-full bg-[var(--cc-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--cc-primary-ink)] hover:bg-[var(--cc-primary-hover)]"
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissPendingInvite}
+                className="ui-press rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--cc-ink-secondary)] hover:text-[var(--cc-ink)]"
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        )}
 
         {screen === 'home' ? (
           <HomePage
@@ -785,6 +953,10 @@ export function App() {
               setMode('daily');
               setSummaryOpen(true);
             }}
+            onOpenStats={() => {
+              playModalSound(true, muted);
+              setStatsOpen(true);
+            }}
           />
         ) : (
           activePuzzle && (
@@ -800,17 +972,19 @@ export function App() {
                   playModalSound(true, muted);
                   setSummaryOpen(true);
                 }}
+                onReturnToDaily={handleReturnToDaily}
                 practiceCategory={practiceCategory}
                 onChangePracticeCategory={handleChangePracticeCategory}
                 practiceScore={practiceResult?.score ?? null}
                 practiceCount={practiceCount}
+                practiceAvgScore={practiceAvgScore}
               />
 
-              <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-4 py-2 sm:px-6 sm:py-3.5">
+              <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-3.5 py-1.5 sm:px-6 sm:py-2.5">
                 {/* Soft studio spotlight halo centering the specimen & vessel */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-12 -z-10 mx-auto h-[440px] w-full max-w-[780px] rounded-full"
+                  className="pointer-events-none absolute inset-x-0 top-10 -z-10 mx-auto h-[420px] w-full max-w-[780px] rounded-full"
                   style={{ background: 'var(--cc-vessel-halo)' }}
                 />
 
@@ -819,73 +993,85 @@ export function App() {
                   key={`${mode}-${activeEditionNumber}-${activePuzzle.id}`}
                   className="cc-stage-enter flex w-full flex-col items-center"
                 >
-                  {/* 1. Centered Specimen Masthead (editorial kicker + illustration medallion + prompt) */}
+                  {/* 1. Compact Centered Specimen Masthead */}
                   <div
                     role="region"
                     aria-label="Current specimen"
-                    className="flex w-full max-w-2xl items-center justify-center gap-3.5 sm:gap-4"
+                    className="flex w-full max-w-2xl items-center justify-center gap-3 sm:gap-3.5"
                   >
-                    <div className="ui-card-lift shrink-0 rounded-[16px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/88 p-2 shadow-xs backdrop-blur-md sm:p-2.5">
+                    <div className="ui-card-lift shrink-0 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-surface)]/88 p-1.5 shadow-xs backdrop-blur-md sm:rounded-[16px] sm:p-2">
                       <SpecimenIllustration
                         id={activePuzzle.illustration}
-                        size={56}
+                        size={46}
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--cc-copper-ink)] sm:text-[11px] sm:tracking-[0.16em]">
-                        {CATEGORY_META[activePuzzle.category].label} · {activePuzzle.basis}
-                      </p>
-                      <h1 className="mt-0.5 font-display text-[24px] font-medium leading-[1.08] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[31px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--cc-copper-ink)] sm:text-[11px] sm:tracking-[0.14em]">
+                          {CATEGORY_META[activePuzzle.category].label}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-[10px] text-[var(--cc-border-strong)]"
+                        >
+                          ·
+                        </span>
+                        <span className="rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)]/90 px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--cc-ink-secondary)] sm:text-[10.5px]">
+                          {activePuzzle.basis}
+                        </span>
+                      </div>
+                      <h1 className="mt-0.5 font-display text-[21px] font-medium leading-[1.08] text-[var(--cc-ink)] [text-wrap:balance] sm:text-[28px]">
                         {activePuzzle.title}
                       </h1>
-                      <p className="mt-1 text-[13.5px] leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[15px]">
+                      <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--cc-ink-secondary)] [text-wrap:pretty] sm:text-[14px]">
                         {activePuzzle.prompt}
                       </p>
                     </div>
                   </div>
 
-                  {/* 1b. Interactive First-Time Step Coach (shown only until first Pour & Reveal) */}
+                  {/* 1b. Compact First-Time Step Coach (shown only until first Pour & Reveal) */}
                   {showFirstTimeCoach && (
                     <aside
                       aria-label="Quick start guide"
-                      className={`mt-2.5 flex w-full max-w-2xl items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:px-3.5 ${
+                      className={`mt-1.5 flex w-full max-w-2xl items-center justify-between gap-2 rounded-[12px] border px-2.5 py-1.5 shadow-xs backdrop-blur-md transition-[border-color,background-color] duration-200 sm:mt-2 sm:px-3 ${
                         hasAdjustedFirstMix
                           ? 'border-[var(--cc-primary)]/45 bg-[var(--cc-surface)]/92'
                           : 'border-[var(--cc-copper)]/65 bg-[var(--cc-surface)]/92'
                       }`}
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <span
                           aria-hidden="true"
-                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] ${
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] ${
                             hasAdjustedFirstMix
                               ? 'bg-[var(--cc-primary)] text-[var(--cc-primary-ink)]'
                               : 'bg-[var(--cc-copper)] text-[var(--cc-primary-ink)]'
                           }`}
                         >
                           {hasAdjustedFirstMix ? (
-                            <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                            <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
                           ) : (
-                            <ChevronsUpDown className="h-4 w-4 shrink-0" strokeWidth={2} />
+                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                           )}
                         </span>
                         <div className="min-w-0 flex-1">
                           {hasAdjustedFirstMix ? (
-                            <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                            <p className="text-[11.5px] leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[12.5px]">
                               <span className="font-semibold text-[var(--cc-primary)]">
                                 Step 2 of 2:
                               </span>{' '}
-                              Keep adjusting (or lock a layer), then tap{' '}
+                              Keep tuning or lock a layer, then tap{' '}
                               <span className="font-semibold">Pour &amp; Reveal</span>{' '}
-                              to compare with the real mix.
+                              below the jar.
                             </p>
                           ) : (
-                            <p className="text-xs leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[13px]">
+                            <p className="text-[11.5px] leading-snug text-[var(--cc-ink)] [text-wrap:pretty] sm:text-[12.5px]">
                               <span className="font-semibold text-[var(--cc-copper-ink)]">
                                 Step 1 of 2:
                               </span>{' '}
-                              Guess each ingredient&apos;s % — drag any copper handle or liquid layer up &amp; down, or tap{' '}
-                              <span className="font-mono-num font-semibold">− / +</span>.
+                              Drag handles, tap{' '}
+                              <span className="font-mono-num font-semibold">− / +</span>, or type any{' '}
+                              <span className="font-mono-num font-semibold">%</span> to mix.
                             </p>
                           )}
                         </div>
@@ -896,15 +1082,15 @@ export function App() {
                         onClick={handleDismissCoach}
                         aria-label="Dismiss quick start guide"
                         title="Dismiss tip"
-                        className="ui-press hit-target-44 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
+                        className="ui-press hit-target-44 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--cc-muted)] hover:bg-[var(--cc-surface-subtle)] hover:text-[var(--cc-ink)]"
                       >
                         <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     </aside>
                   )}
 
-                  {/* 2. Dead-Center Hero ConcoctVessel + Snug Pour & Reveal */}
-                  <div className="mt-1 flex w-full max-w-[920px] items-center justify-center sm:mt-2">
+                  {/* 2. Dead-Center Hero ConcoctVessel + Persistent Action Dock right beneath the jar */}
+                  <div className="mt-1 flex w-full max-w-[920px] items-center justify-center pb-3 sm:mt-1.5">
                     <ConcoctVessel
                       ingredients={activePuzzle.ingredients}
                       guess={currentGuess}
@@ -922,65 +1108,152 @@ export function App() {
                       showDragCoach={showDragCoach}
                       coachNudgePulse={coachNudgePulse}
                       actionSlot={
-                        <>
-                          <button
-                            type="button"
-                            onClick={handlePourAndReveal}
-                            className="cc-key-primary group inline-flex min-h-[50px] min-w-[236px] items-center justify-center gap-2.5 rounded-[10px] px-7 py-2.5 text-[15px] font-semibold"
-                          >
-                            <FlaskConical
-                              className="cc-flask-tilt h-[18px] w-[18px] shrink-0"
-                              strokeWidth={1.85}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {armedDefaultPour
-                                ? 'Pour Even Split Anyway'
-                                : 'Pour & Reveal'}
-                            </span>
-                          </button>
+                        !isRevealed ? (
+                          <>
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handlePourAndReveal}
+                                className="cc-key-primary group inline-flex min-h-[46px] min-w-[216px] items-center justify-center gap-2 rounded-[10px] px-6 py-2 text-[14.5px] font-semibold sm:min-h-[48px] sm:min-w-[232px] sm:px-7 sm:text-[15px]"
+                              >
+                                <FlaskConical
+                                  className="cc-flask-tilt h-[17px] w-[17px] shrink-0"
+                                  strokeWidth={1.85}
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {armedDefaultPour
+                                    ? 'Pour Even Split Anyway'
+                                    : 'Pour & Reveal'}
+                                </span>
+                              </button>
 
-                          {armedDefaultPour ? (
-                            <p
-                              role="status"
-                              className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
-                            >
-                              Slide a handle or tap − / + above to make your guess first — or tap again to pour an even split.
-                            </p>
-                          ) : (
-                            <p
-                              aria-hidden={hasInteracted || showFirstTimeCoach}
-                              className={`text-center text-xs text-[var(--cc-ink-secondary)] transition-opacity duration-300 ${
-                                hasInteracted || showFirstTimeCoach
-                                  ? 'pointer-events-none opacity-0'
-                                  : 'opacity-100'
-                              }`}
-                            >
-                              Drag any handle or layer, or use − / + to adjust
-                            </p>
-                          )}
-                        </>
+                              {isMixModified && (
+                                <button
+                                  type="button"
+                                  onClick={handleResetMix}
+                                  aria-label="Reset mix to even split"
+                                  title="Reset to even split"
+                                  className="cc-key-secondary inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold text-[var(--cc-ink-secondary)] hover:text-[var(--cc-ink)] sm:min-h-[48px]"
+                                >
+                                  <RotateCcw
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
+                                  <span>Reset</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {armedDefaultPour ? (
+                              <p
+                                role="status"
+                                className="max-w-sm text-center text-xs font-medium text-[var(--cc-copper-ink)] [text-wrap:pretty]"
+                              >
+                                Drag a handle, tap − / +, or type a % first — or tap again to pour an even split.
+                              </p>
+                            ) : (
+                              !hasInteracted &&
+                              !showFirstTimeCoach && (
+                                <p className="text-center text-[11.5px] text-[var(--cc-ink-secondary)]">
+                                  Drag handles, tap − / +, or type any % directly
+                                </p>
+                              )
+                            )}
+                          </>
+                        ) : (
+                          revealedResult && (
+                            <div className="flex flex-wrap items-center justify-center gap-2.5">
+                              {(() => {
+                                const tone = getScoreTone(revealedResult.score);
+                                const pill = TONE_PILL_STYLE[tone];
+                                return (
+                                  <span
+                                    className="ui-badge-pop inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--cc-border)] px-3 py-1.5 font-mono-num text-xs font-semibold shadow-xs sm:min-h-[46px] sm:px-3.5 sm:text-[13px]"
+                                    style={{
+                                      backgroundColor: pill.bg,
+                                      color: pill.fg,
+                                    }}
+                                  >
+                                    <span className="text-[14px] font-bold sm:text-[15px]">
+                                      {revealedResult.score}
+                                    </span>
+                                    <span className="opacity-75">/100</span>
+                                    <span aria-hidden="true" className="opacity-45">
+                                      ·
+                                    </span>
+                                    <span className="font-sans text-[11.5px] font-semibold sm:text-xs">
+                                      {pill.label}
+                                    </span>
+                                  </span>
+                                );
+                              })()}
+
+                              {mode !== 'practice' &&
+                              (activeProgress.completed || !hasNextUnrevealed) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playModalSound(true, muted);
+                                    setSummaryOpen(true);
+                                  }}
+                                  className="cc-key-primary group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] px-5 py-2 text-sm font-semibold sm:min-h-[46px] sm:px-6"
+                                >
+                                  <FileText
+                                    className="h-[17px] w-[17px] shrink-0"
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
+                                  <span>View Lab Report</span>
+                                  <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono-num text-[10px] font-medium opacity-80 sm:inline">
+                                    ↵
+                                  </kbd>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={handleNextSpecimen}
+                                  className="cc-key-primary group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] ps-5 pe-4 py-2 text-sm font-semibold sm:min-h-[46px] sm:ps-6 sm:pe-5"
+                                >
+                                  {mode === 'practice' ? (
+                                    <>
+                                      <Shuffle
+                                        className="h-[16px] w-[16px] shrink-0"
+                                        strokeWidth={1.85}
+                                        aria-hidden="true"
+                                      />
+                                      <span>Next Specimen</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span>Next Specimen</span>
+                                      <ArrowRight
+                                        className="ui-arrow-nudge h-[17px] w-[17px] shrink-0"
+                                        strokeWidth={1.85}
+                                        aria-hidden="true"
+                                      />
+                                    </>
+                                  )}
+                                  <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono-num text-[10px] font-medium opacity-80 sm:inline">
+                                    ↵
+                                  </kbd>
+                                </button>
+                              )}
+                            </div>
+                          )
+                        )
+                      }
+                      afterActionSlot={
+                        isRevealed && revealedResult ? (
+                          <RevealCard
+                            puzzle={activePuzzle}
+                            score={revealedResult.score}
+                          />
+                        ) : undefined
                       }
                     />
                   </div>
-
-                  {/* 3. Centered Reveal Card (shown after pouring) */}
-                  {isRevealed && revealedResult && (
-                    <div className="mt-2 flex w-full max-w-2xl flex-col items-center pb-3">
-                      <RevealCard
-                        puzzle={activePuzzle}
-                        score={revealedResult.score}
-                        mode={mode}
-                        isEditionComplete={activeProgress.completed}
-                        hasNextRound={hasNextUnrevealed}
-                        onNext={handleNextSpecimen}
-                        onViewReport={() => {
-                          playModalSound(true, muted);
-                          setSummaryOpen(true);
-                        }}
-                      />
-                    </div>
-                  )}
                 </div>
               </main>
             </>
@@ -1021,6 +1294,16 @@ export function App() {
           onOpenAuth={() => {
             playModalSound(true, muted);
             setAuthModalOpen(true);
+          }}
+          onOpenArchive={() => {
+            playModalSound(true, muted);
+            setSummaryOpen(false);
+            setArchiveOpen(true);
+          }}
+          onStartPractice={() => {
+            playButtonClick(muted, 'secondary');
+            setSummaryOpen(false);
+            launchPractice('all');
           }}
           onAnnounce={announce}
         />

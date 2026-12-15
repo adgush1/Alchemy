@@ -1,4 +1,4 @@
-import { HelpCircle, Menu, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import { BarChart3, HelpCircle, Menu, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import type { GameMode, ThemeMode } from '../types/game';
 
 export interface HeaderProps {
@@ -11,6 +11,7 @@ export interface HeaderProps {
   incomingRequestCount: number;
   onGoHome: () => void;
   onOpenHowToPlay: () => void;
+  onOpenStats: () => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
   onToggleTheme: () => void;
@@ -35,6 +36,7 @@ export function Header({
   incomingRequestCount,
   onGoHome,
   onOpenHowToPlay,
+  onOpenStats,
   onOpenSettings,
   onToggleMute,
   onToggleTheme,
@@ -64,14 +66,14 @@ export function Header({
           : 'border-[var(--cc-border)] bg-[var(--cc-surface)]/78'
       }`}
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1.5 sm:gap-3 sm:px-6 sm:py-2">
         {/* Brand mark + wordmark button (returns to Home) + inline edition metadata */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1.5 min-[400px]:gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="Concoct home"
-            className="ui-press group -ml-1.5 inline-flex min-h-[40px] items-center gap-2.5 rounded-[10px] px-1.5 py-1 text-left [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--cc-surface-subtle)]/80"
+            className="ui-press group -ml-1.5 inline-flex min-h-[40px] items-center gap-2 rounded-[10px] px-1.5 py-1 text-left sm:gap-2.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--cc-surface-subtle)]/80"
           >
             <svg
               width="28"
@@ -79,7 +81,7 @@ export function Header({
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
-              className="cc-flask-tilt shrink-0 text-[var(--cc-ink)]"
+              className="cc-flask-tilt h-6 w-6 shrink-0 text-[var(--cc-ink)] min-[400px]:h-7 min-[400px]:w-7"
             >
               {/* Copper stopper collar */}
               <rect
@@ -125,7 +127,7 @@ export function Header({
               />
             </svg>
 
-            <span className="font-display text-xl font-semibold text-[var(--cc-ink)] sm:text-[22px]">
+            <span className="font-display text-[17px] font-semibold text-[var(--cc-ink)] min-[400px]:text-xl sm:text-[22px]">
               Concoct
             </span>
           </button>
@@ -142,14 +144,14 @@ export function Header({
               >
                 {metaLabel}
               </span>
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--cc-border)]/80 bg-[var(--cc-surface-subtle)]/75 px-2 py-0.5 font-mono-num text-[11px] font-medium text-[var(--cc-ink-secondary)] sm:hidden">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--cc-border)]/80 bg-[var(--cc-surface-subtle)]/75 px-1.5 py-0.5 font-mono-num text-[10.5px] font-medium text-[var(--cc-ink-secondary)] min-[400px]:px-2 min-[400px]:text-[11px] sm:hidden">
                 {compactMetaLabel}
               </span>
             </>
           )}
         </div>
 
-        {/* Streamlined utility bar: Help (in play), Sound, Theme, Menu */}
+        {/* Streamlined utility bar: Help, Stats (desktop), Sound, Theme, Menu */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {screen === 'play' && (
             <button
@@ -157,11 +159,21 @@ export function Header({
               onClick={onOpenHowToPlay}
               aria-label="How to play"
               title="How to play"
-              className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] sm:h-10 sm:w-10"
+              className="ui-press hit-target-44 inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-copper)] hover:text-[var(--cc-copper-ink)] min-[400px]:h-9 min-[400px]:w-9 min-[400px]:rounded-[10px]"
             >
-              <HelpCircle className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <HelpCircle className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenStats}
+            aria-label="Statistics and streaks"
+            title="Statistics"
+            className="ui-press hit-target-44 hidden h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:inline-flex"
+          >
+            <BarChart3 className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+          </button>
 
           <button
             type="button"
@@ -169,12 +181,12 @@ export function Header({
             aria-label={muted ? 'Unmute glass resonance audio' : 'Mute glass resonance audio'}
             aria-pressed={!muted}
             title={muted ? 'Sound off' : 'Sound on'}
-            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
+            className="ui-press hit-target-44 inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] min-[400px]:h-9 min-[400px]:w-9 min-[400px]:rounded-[10px]"
           >
             {muted ? (
-              <VolumeX className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <VolumeX className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Volume2 className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <Volume2 className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
 
@@ -183,12 +195,12 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'Switch to dark obsidian lab theme' : 'Switch to light archival theme'}
             title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-            className="ui-press hit-target-44 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
+            className="ui-press hit-target-44 inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] min-[400px]:h-9 min-[400px]:w-9 min-[400px]:rounded-[10px]"
           >
             {theme === 'light' ? (
-              <Moon className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <Moon className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Sun className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <Sun className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
 
@@ -201,9 +213,9 @@ export function Header({
                 : 'Menu: profile, stats, archive and settings'
             }
             title="Menu"
-            className="ui-press hit-target-44 relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] sm:h-10 sm:w-10"
+            className="ui-press hit-target-44 relative inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--cc-border)]/80 bg-[var(--cc-surface)]/75 text-[var(--cc-ink-secondary)] hover:border-[var(--cc-border-strong)] hover:text-[var(--cc-ink)] min-[400px]:h-9 min-[400px]:w-9 min-[400px]:rounded-[10px]"
           >
-            <Menu className="h-[17px] w-[17px] shrink-0 sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            <Menu className="h-[16px] w-[16px] shrink-0 min-[400px]:h-[17px] min-[400px]:w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             {incomingRequestCount > 0 && (
               <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--cc-copper)] ring-2 ring-[var(--cc-surface)]" />
             )}

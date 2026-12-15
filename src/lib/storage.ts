@@ -117,6 +117,13 @@ function hydrateProgress(
     if (
       candidateResult &&
       candidateResult.puzzleId === puzzle.id &&
+      typeof candidateResult.score === 'number' &&
+      Number.isFinite(candidateResult.score) &&
+      candidateResult.score >= 0 &&
+      candidateResult.score <= 100 &&
+      Array.isArray(candidateResult.guess) &&
+      candidateResult.guess.length === len &&
+      candidateResult.guess.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100) &&
       Array.isArray(candidateResult.actual) &&
       candidateResult.actual.length === len &&
       candidateResult.actual.every(
@@ -223,8 +230,29 @@ export function saveArchiveProgress(progress: DailyProgress): void {
  * Loads the map of completed edition numbers to best score and timestamp.
  */
 export function loadCompletedEditions(): CompletedEditionsMap {
-  const stored = readJson<CompletedEditionsMap>(COMPLETED_EDITIONS_KEY);
-  return stored && typeof stored === 'object' ? stored : {};
+  const stored = readJson<unknown>(COMPLETED_EDITIONS_KEY);
+  const safe: CompletedEditionsMap = {};
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+    return safe;
+  }
+  for (const [key, val] of Object.entries(stored as Record<string, unknown>)) {
+    const editionNum = Number(key);
+    if (!Number.isInteger(editionNum) || editionNum < 1) continue;
+    if (
+      val &&
+      typeof val === 'object' &&
+      !Array.isArray(val) &&
+      typeof (val as { totalScore?: unknown }).totalScore === 'number' &&
+      Number.isFinite((val as { totalScore: number }).totalScore) &&
+      typeof (val as { completedAt?: unknown }).completedAt === 'string'
+    ) {
+      safe[editionNum] = {
+        totalScore: Math.max(0, Math.min(500, Math.round((val as { totalScore: number }).totalScore))),
+        completedAt: (val as { completedAt: string }).completedAt.slice(0, 64),
+      };
+    }
+  }
+  return safe;
 }
 
 function createDefaultStats(): PlayerStats {
