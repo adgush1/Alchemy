@@ -5,8 +5,13 @@ import type {
   Puzzle,
   PuzzleCategory,
 } from '../types/game';
+import { EDITIONS_13_TO_22 } from './editions/editions13to22.js';
+import { EDITIONS_23_TO_32 } from './editions/editions23to32.js';
+import { EDITIONS_33_TO_42 } from './editions/editions33to42.js';
+import { EDITIONS_43_TO_52 } from './editions/editions43to52.js';
+import { EDITIONS_53_TO_62 } from './editions/editions53to62.js';
 
-export const TOTAL_EDITIONS = 12;
+export const TOTAL_EDITIONS = 62;
 export const ROUNDS_PER_EDITION = 5;
 export const EPOCH_DATE_KEY = '2026-12-11';
 
@@ -2728,7 +2733,16 @@ const RAW_PUZZLES: Puzzle[] = [
   },
 ];
 
-export const PUZZLES: Puzzle[] = RAW_PUZZLES.map(shufflePuzzleIngredients);
+const ALL_RAW_PUZZLES: Puzzle[] = [
+  ...RAW_PUZZLES,
+  ...EDITIONS_13_TO_22,
+  ...EDITIONS_23_TO_32,
+  ...EDITIONS_33_TO_42,
+  ...EDITIONS_43_TO_52,
+  ...EDITIONS_53_TO_62,
+];
+
+export const PUZZLES: Puzzle[] = ALL_RAW_PUZZLES.map(shufflePuzzleIngredients);
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -2809,15 +2823,35 @@ export function getDailyEdition(dateKey: string = getLocalDateKey()): {
 }
 
 /**
- * Returns all puzzles, or puzzles filtered to a specific category, for Practice mode.
+ * Returns how many editions have been released as of `dateKey`, clamped to [1, TOTAL_EDITIONS].
+ */
+export function getReleasedEditionCount(
+  dateKey: string = getLocalDateKey()
+): number {
+  return Math.max(1, Math.min(getEditionNumberForDate(dateKey), TOTAL_EDITIONS));
+}
+
+/**
+ * Returns puzzles for Practice mode, optionally filtered by category and capped
+ * to already-released editions (`maxEditionNumber`) so scheduled future daily
+ * editions stay unspoiled until their release date.
  */
 export function getPracticePuzzles(
-  category: PuzzleCategory | 'all' = 'all'
+  category: PuzzleCategory | 'all' = 'all',
+  maxEditionNumber?: number
 ): Puzzle[] {
+  const pool =
+    maxEditionNumber !== undefined && Number.isFinite(maxEditionNumber)
+      ? PUZZLES.slice(
+          0,
+          Math.max(1, Math.min(Math.floor(maxEditionNumber), TOTAL_EDITIONS)) *
+            ROUNDS_PER_EDITION
+        )
+      : PUZZLES;
   if (category === 'all') {
-    return [...PUZZLES];
+    return [...pool];
   }
-  return PUZZLES.filter((puzzle) => puzzle.category === category);
+  return pool.filter((puzzle) => puzzle.category === category);
 }
 
 /**

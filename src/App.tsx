@@ -97,10 +97,13 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
-function dealPracticePuzzles(avoidIds?: ReadonlySet<string>): Puzzle[] {
+function dealPracticePuzzles(
+  maxEditionNumber: number,
+  avoidIds?: ReadonlySet<string>
+): Puzzle[] {
   const chosen: Puzzle[] = [];
   for (const cat of PRACTICE_CATEGORIES) {
-    const pool = getPracticePuzzles(cat);
+    const pool = getPracticePuzzles(cat, maxEditionNumber);
     const fresh = avoidIds ? pool.filter((p) => !avoidIds.has(p.id)) : pool;
     const candidates = fresh.length > 0 ? fresh : pool;
     if (candidates.length > 0) {
@@ -180,10 +183,10 @@ export function App() {
     return loadArchiveProgress(1, initialPuzzles);
   });
 
-  // Practice mode state (standard 5-specimen practice game)
+  // Practice mode state (standard 5-specimen practice game from released editions only)
   const [practiceGameNumber, setPracticeGameNumber] = useState<number>(1);
   const [practicePuzzles, setPracticePuzzles] = useState<Puzzle[]>(() =>
-    dealPracticePuzzles()
+    dealPracticePuzzles(daily.editionNumber)
   );
   const [practiceProgress, setPracticeProgress] = useState<DailyProgress>(() =>
     createPracticeProgress(1, practicePuzzles)
@@ -700,7 +703,7 @@ export function App() {
   const launchPractice = () => {
     const prevIds = new Set(practicePuzzles.map((p) => p.id));
     const nextGameNumber = practiceGameNumber + 1;
-    const nextPuzzles = dealPracticePuzzles(prevIds);
+    const nextPuzzles = dealPracticePuzzles(daily.editionNumber, prevIds);
     setPracticeGameNumber(nextGameNumber);
     setPracticePuzzles(nextPuzzles);
     setPracticeProgress(createPracticeProgress(nextGameNumber, nextPuzzles));

@@ -12,6 +12,7 @@ import {
   getLocalDateKey,
   getMsUntilNextDaily,
   getPracticePuzzles,
+  getReleasedEditionCount,
 } from '../data/puzzles';
 import type {
   LayerColorToken,
@@ -91,7 +92,7 @@ const VALID_ILLUSTRATIONS = new Set<SpecimenIllustrationId>([
 
 describe('PUZZLES dataset integrity', () => {
   it('exports expected constants and category metadata', () => {
-    expect(TOTAL_EDITIONS).toBe(12);
+    expect(TOTAL_EDITIONS).toBe(62);
     expect(ROUNDS_PER_EDITION).toBe(5);
     expect(EPOCH_DATE_KEY).toBe('2026-12-11');
 
@@ -101,15 +102,15 @@ describe('PUZZLES dataset integrity', () => {
     }
   });
 
-  it('contains 60 unique puzzles (12 per category)', () => {
-    expect(PUZZLES).toHaveLength(60);
+  it('contains 310 unique puzzles (62 per category)', () => {
+    expect(PUZZLES).toHaveLength(310);
 
     const ids = new Set(PUZZLES.map((p) => p.id));
-    expect(ids.size).toBe(60);
+    expect(ids.size).toBe(310);
 
     for (const cat of ALL_CATEGORIES) {
       const count = PUZZLES.filter((p) => p.category === cat).length;
-      expect(count).toBe(12);
+      expect(count).toBe(62);
     }
   });
 
@@ -165,7 +166,7 @@ describe('PUZZLES dataset integrity', () => {
     }
   });
 
-  it('has 12 balanced editions with one puzzle from each category', () => {
+  it('has 62 balanced editions with one puzzle from each category', () => {
     for (let ed = 1; ed <= TOTAL_EDITIONS; ed++) {
       const edition = getEditionByNumber(ed);
       expect(edition).toHaveLength(ROUNDS_PER_EDITION);
@@ -207,37 +208,57 @@ describe('Date and Edition helpers', () => {
     expect(getEditionNumberForDate('2026-12-12')).toBe(2);
     expect(getEditionNumberForDate('2026-12-22')).toBe(12);
     expect(getEditionNumberForDate('2026-12-23')).toBe(13);
+    expect(getEditionNumberForDate('2027-02-10')).toBe(62);
+    expect(getEditionNumberForDate('2027-02-11')).toBe(63);
     expect(getEditionNumberForDate('2026-12-01')).toBe(1);
     expect(getDateKeyForEdition(1)).toBe('2026-12-11');
     expect(getDateKeyForEdition(2)).toBe('2026-12-12');
+    expect(getDateKeyForEdition(13)).toBe('2026-12-23');
+    expect(getDateKeyForEdition(62)).toBe('2027-02-10');
+    expect(getReleasedEditionCount('2026-12-22')).toBe(12);
+    expect(getReleasedEditionCount('2026-12-23')).toBe(13);
+    expect(getReleasedEditionCount('2027-03-01')).toBe(62);
   });
 
   it('wraps edition numbers cleanly across TOTAL_EDITIONS', () => {
-    expect(getEditionByNumber(13).map((p) => p.id)).toEqual(
+    expect(getEditionByNumber(63).map((p) => p.id)).toEqual(
       getEditionByNumber(1).map((p) => p.id)
     );
-    expect(getEditionByNumber(24).map((p) => p.id)).toEqual(
-      getEditionByNumber(12).map((p) => p.id)
+    expect(getEditionByNumber(124).map((p) => p.id)).toEqual(
+      getEditionByNumber(62).map((p) => p.id)
     );
     expect(getEditionByNumber(0).map((p) => p.id)).toEqual(
       getEditionByNumber(1).map((p) => p.id)
     );
   });
 
-  it('returns daily edition bundle matching dateKey', () => {
-    const daily = getDailyEdition('2026-12-11');
-    expect(daily.dateKey).toBe('2026-12-11');
-    expect(daily.editionNumber).toBe(1);
-    expect(daily.puzzles).toHaveLength(5);
-    expect(daily.puzzles[0].title).toBe('Nutella');
+  it('returns daily edition bundle matching dateKey and auto-releases day 13+', () => {
+    const daily1 = getDailyEdition('2026-12-11');
+    expect(daily1.dateKey).toBe('2026-12-11');
+    expect(daily1.editionNumber).toBe(1);
+    expect(daily1.puzzles).toHaveLength(5);
+    expect(daily1.puzzles[0].title).toBe('Nutella');
+
+    const daily13 = getDailyEdition('2026-12-23');
+    expect(daily13.editionNumber).toBe(13);
+    expect(daily13.puzzles).toHaveLength(5);
+    expect(daily13.puzzles[0].id).toBe('ed13-snickers-bar');
+
+    const daily62 = getDailyEdition('2027-02-10');
+    expect(daily62.editionNumber).toBe(62);
+    expect(daily62.puzzles).toHaveLength(5);
+    expect(daily62.puzzles[0].id).toBe('ed62-chocolate-chip-cookie');
   });
 
-  it('filters practice puzzles by category', () => {
-    expect(getPracticePuzzles()).toHaveLength(60);
-    expect(getPracticePuzzles('all')).toHaveLength(60);
+  it('filters practice puzzles by category and respects maxEditionNumber gating', () => {
+    expect(getPracticePuzzles()).toHaveLength(310);
+    expect(getPracticePuzzles('all')).toHaveLength(310);
+    expect(getPracticePuzzles('all', 12)).toHaveLength(60);
+    expect(getPracticePuzzles('food', 12)).toHaveLength(12);
+    expect(getPracticePuzzles('food', 13)).toHaveLength(13);
     for (const cat of ALL_CATEGORIES) {
       const filtered = getPracticePuzzles(cat);
-      expect(filtered).toHaveLength(12);
+      expect(filtered).toHaveLength(62);
       expect(filtered.every((p) => p.category === cat)).toBe(true);
     }
   });

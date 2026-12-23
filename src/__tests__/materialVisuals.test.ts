@@ -49,7 +49,7 @@ describe('materialVisuals WCAG contrast & puzzle coverage', () => {
     }
   });
 
-  it('assigns distinct realistic visuals to all ingredients across all 60 puzzles', () => {
+  it('assigns distinct realistic visuals to all ingredients across all 310 puzzles', () => {
     for (const theme of ['light', 'dark'] as const) {
       for (const puzzle of PUZZLES) {
         const visuals = resolvePuzzleVisuals(puzzle.ingredients, theme);
